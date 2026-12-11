@@ -3,19 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>풀옵션 모던 대시보드</title>
+  <title>React + AI 스마트 대시보드</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
-    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 40px 16px; }
-    .container { max-width: 580px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-    .info-banner { background: #334155; color: #38bdf8; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
-    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    h1 { margin: 0; font-size: 22px; }
+    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 36px 16px; }
+    .container { max-width: 600px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
+    .info-banner { background: #334155; color: #38bdf8; padding: 13px 18px; border-radius: 10px; margin-bottom: 18px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 10px; }
+    h1 { margin: 0; font-size: 21px; display: flex; align-items: center; gap: 8px; }
+    .react-tag { background: #0891b2; color: #e0f2fe; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
     .pin-box { width: 95px; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fbbf24; font-weight: bold; text-align: center; }
-    .subtitle { color: #94a3b8; margin-bottom: 20px; font-size: 14px; }
-    .add-form { display: flex; gap: 8px; margin-bottom: 24px; }
+    .subtitle { color: #94a3b8; margin-bottom: 16px; font-size: 14px; }
+    .ai-box { background: linear-gradient(135deg, #1e1b4b, #312e81); border: 1px solid #6366f1; padding: 16px; border-radius: 12px; margin-bottom: 20px; }
+    .ai-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .ai-btn { background: #6366f1; color: white; border: none; padding: 9px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; transition: 0.2s; }
+    .ai-btn:hover { background: #4f46e5; }
+    .ai-btn:disabled { opacity: 0.6; cursor: wait; }
+    .ai-text { margin-top: 12px; line-height: 1.6; font-size: 14px; color: #e0e7ff; white-space: pre-line; background: rgba(15, 23, 42, 0.5); padding: 12px; border-radius: 8px; word-break: break-word; }
+    .add-form { display: flex; gap: 8px; margin-bottom: 16px; }
     .add-form select { padding: 12px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 14px; }
     .add-form input { flex: 1; padding: 12px; border: 1px solid #475569; background: #0f172a; color: white; border-radius: 8px; font-size: 15px; }
     .add-form button { background: #3b82f6; color: white; border: none; padding: 12px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .filter-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; }
+    .tab-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; font-weight: bold; }
     ul { list-style: none; padding: 0; margin: 0; }
     .todo-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px; border-bottom: 1px solid #334155; gap: 10px; }
     .badge { background: #334155; color: #cbd5e1; font-size: 12px; padding: 3px 8px; border-radius: 6px; margin-right: 6px; }
@@ -27,125 +40,226 @@
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="info-banner" id="infoBanner">
-      <span>⏳ 실시간 서울 날씨 & 환율 불러오는 중...</span>
-    </div>
+  <div id="root"></div>
 
-    <div class="top-row">
-      <h1>🚀 나만의 풀옵션 대시보드</h1>
-      <input type="password" id="pinInput" class="pin-box" placeholder="🔒 암호 입력" />
-    </div>
-    <p class="subtitle" id="countText">할 일 불러오는 중...</p>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const CATEGORIES = ["전체", "📌 일반", "🍲 맛집", "💻 공부", "🏃 운동"];
 
-    <form class="add-form" id="todoForm">
-      <select id="categorySelect">
-        <option value="📌 일반">📌 일반</option>
-        <option value="🍲 맛집">🍲 맛집</option>
-        <option value="💻 공부">💻 공부</option>
-        <option value="🏃 운동">🏃 운동</option>
-      </select>
-      <input type="text" id="todoInput" placeholder="할 일을 입력하세요" required />
-      <button type="submit">추가</button>
-    </form>
+    function App() {
+      const [info, setInfo] = useState({ weather: "⏳ 날씨 확인중", temp: "-", usdToKrw: "-" });
+      const [todos, setTodos] = useState([]);
+      const [pin, setPin] = useState(() => localStorage.getItem("savedPin") || "");
+      const [category, setCategory] = useState("📌 일반");
+      const [filter, setFilter] = useState("전체");
+      const [title, setTitle] = useState("");
+      const [aiText, setAiText] = useState("");
+      const [aiLoading, setAiLoading] = useState(false);
 
-    <ul id="todoList"></ul>
-  </div>
+      useEffect(() => {
+        localStorage.setItem("savedPin", pin);
+      }, [pin]);
 
-  <script>
-    let currentTodos = []; // 수정할 때 기존 제목을 찾기 위해 저장해 두는 배열
-    const pinInput = document.getElementById("pinInput");
-    pinInput.value = localStorage.getItem("savedPin") || "";
-    pinInput.addEventListener("input", () => localStorage.setItem("savedPin", pinInput.value));
+      const loadInfo = async () => {
+        try {
+          const res = await fetch("/api/info");
+          setInfo(await res.json());
+        } catch (e) {}
+      };
 
-    const loadInfo = async () => {
-      const res = await fetch("/api/info");
-      const info = await res.json();
-      document.getElementById("infoBanner").innerHTML = `
-        <span>${info.weather} 서울 ${info.temp}°C</span>
-        <span>💵 1달러: ${info.usdToKrw}원</span>
-      `;
-    };
+      const loadTodos = async () => {
+        try {
+          const res = await fetch("/api/todos");
+          setTodos(await res.json());
+        } catch (e) {}
+      };
 
-    const loadTodos = async () => {
-      const res = await fetch("/api/todos");
-      currentTodos = await res.json();
+      useEffect(() => {
+        loadInfo();
+        loadTodos();
+      }, []);
 
-      const remaining = currentTodos.filter((t) => !t.done).length;
-      document.getElementById("countText").innerHTML =
-        `남은 할 일: <strong>${remaining}개</strong> / 전체 ${currentTodos.length}개`;
+      const requestWithPin = async (url, options = {}) => {
+        const res = await fetch(url, {
+          ...options,
+          headers: { "Content-Type": "application/json", "x-pin": pin }
+        });
+        if (res.status === 401) {
+          alert("🚨 비밀번호가 틀렸습니다! 오른쪽 위 암호칸을 확인하세요.");
+          return null;
+        }
+        return res;
+      };
 
-      document.getElementById("todoList").innerHTML = currentTodos
-        .map(
-          (todo) => `
-          <li class="todo-item">
-            <span class="${todo.done ? "done" : ""}">
-              ${todo.done ? "✅" : "⬜"}
-              <span class="badge">${todo.category || "📌 일반"}</span>
-              ${todo.title}
-            </span>
-            <div class="btn-group">
-              <button class="btn-edit" onclick="editTodo(${todo.id})">수정</button>
-              <button class="btn-toggle" onclick="toggleTodo(${todo.id})">${todo.done ? "취소" : "완료"}</button>
-              <button class="btn-delete" onclick="deleteTodo(${todo.id})">삭제</button>
+      const handleAdd = async (e) => {
+        e.preventDefault();
+        if (!title.trim()) return;
+        const res = await requestWithPin("/api/todos", {
+          method: "POST",
+          body: JSON.stringify({ title: title.trim(), category })
+        });
+        if (res) {
+          setTitle("");
+          loadTodos();
+        }
+      };
+
+      const handleEdit = async (todo) => {
+        const newTitle = prompt("✏️ 수정할 내용을 입력하세요:", todo.title);
+        if (!newTitle || !newTitle.trim()) return;
+        const res = await requestWithPin(`/api/todos/${todo.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ title: newTitle.trim() })
+        });
+        if (res) loadTodos();
+      };
+
+      const handleToggle = async (id) => {
+        if (await requestWithPin(`/api/todos/${id}`, { method: "PATCH" })) loadTodos();
+      };
+
+      const handleDelete = async (id) => {
+        if (await requestWithPin(`/api/todos/${id}`, { method: "DELETE" })) loadTodos();
+      };
+
+      const handleAiBriefing = async () => {
+        setAiLoading(true);
+        setAiText("⏳ AI 비서에게 연결 중입니다 (최대 12초)...");
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+
+        try {
+          const res = await fetch("/api/ai-briefing", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-pin": pin },
+            body: JSON.stringify({ weather: info.weather, temp: info.temp }),
+            signal: controller.signal
+          });
+
+          if (res.status === 401) {
+            setAiText("🚨 비밀번호가 틀렸습니다! 오른쪽 위 암호칸을 확인해 주세요.");
+            return;
+          }
+
+          const rawText = await res.text();
+          let data;
+          try {
+            data = JSON.parse(rawText);
+          } catch (e) {
+            setAiText("⚠️ 서버가 아직 재배포 중이거나 옛날 버전입니다: " + rawText.slice(0, 120));
+            return;
+          }
+
+          if (data.error) {
+            setAiText("⚠️ 원인 발견: " + data.error);
+          } else {
+            setAiText(data.briefing);
+          }
+        } catch (err) {
+          if (err.name === "AbortError") {
+            setAiText("⚠️ 15초 시간 초과! 서버가 잠들어 있거나 응답이 지연되었습니다. 다시 한 번 눌러보세요.");
+          } else {
+            setAiText("⚠️ 서버 연결 실패 (" + err.message + ") — 터미널 서버 실행 여부 또는 Render 배포 상태를 확인해 주세요.");
+          }
+        } finally {
+          clearTimeout(timer);
+          setAiLoading(false);
+        }
+      };
+
+      const filteredTodos = filter === "전체"
+        ? todos
+        : todos.filter((t) => (t.category || "📌 일반") === filter);
+
+      const remainingCount = todos.filter((t) => !t.done).length;
+
+      return (
+        <div className="container">
+          <div className="info-banner">
+            <span>{info.weather} 영종도 {info.temp}°C</span>
+            <span>💵 1달러: {info.usdToKrw}원</span>
+          </div>
+
+          <div className="top-row">
+            <h1>
+              🚀 AI 스마트 대시보드 <span className="react-tag">⚛️ React</span>
+            </h1>
+            <input
+              type="password"
+              className="pin-box"
+              placeholder="🔒 암호 입력"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+            />
+          </div>
+
+          <p className="subtitle">
+            남은 할 일: <strong>{remainingCount}개</strong> / 전체 {todos.length}개
+          </p>
+
+          <div className="ai-box">
+            <div className="ai-header">
+              <span>🤖 <strong>Gemini AI 일정 코치</strong></span>
+              <button className="ai-btn" onClick={handleAiBriefing} disabled={aiLoading}>
+                {aiLoading ? "⏳ 분석 중..." : "✨ AI 오늘 일정 브리핑 (v2)"}
+              </button>
             </div>
-          </li>
-        `
-        )
-        .join("");
-    };
+            {aiText && <div className="ai-text">{aiText}</div>}
+          </div>
 
-    const requestWithPin = async (url, options = {}) => {
-      const res = await fetch(url, {
-        ...options,
-        headers: { "Content-Type": "application/json", "x-pin": pinInput.value }
-      });
-      if (res.status === 401) {
-        alert("🚨 비밀번호가 틀렸습니다! 오른쪽 위 암호칸(기본 1234)을 확인하세요.");
-        pinInput.focus();
-        return false;
-      }
-      return true;
-    };
+          <form className="add-form" onSubmit={handleAdd}>
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              {CATEGORIES.slice(1).map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              placeholder="할 일을 입력하세요"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+            <button type="submit">추가</button>
+          </form>
 
-    document.getElementById("todoForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = document.getElementById("todoInput");
-      const category = document.getElementById("categorySelect").value;
-      const ok = await requestWithPin("/api/todos", {
-        method: "POST",
-        body: JSON.stringify({ title: input.value, category })
-      });
-      if (ok) {
-        input.value = "";
-        loadTodos();
-      }
-    });
+          <div className="filter-tabs">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                className={`tab-btn ${filter === cat ? "active" : ""}`}
+                onClick={() => setFilter(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
 
-    // [신규 기능!] 할 일 제목 수정하기
-    const editTodo = async (id) => {
-      const target = currentTodos.find((t) => t.id === id);
-      const newTitle = prompt("✏️ 수정할 내용을 입력하세요:", target ? target.title : "");
-      if (!newTitle || !newTitle.trim()) return; // 취소 누르거나 빈칸이면 중단
+          <ul>
+            {filteredTodos.map((todo) => (
+              <li key={todo.id} className="todo-item">
+                <span className={todo.done ? "done" : ""}>
+                  {todo.done ? "✅ " : "⬜ "}
+                  <span className="badge">{todo.category || "📌 일반"}</span>
+                  {todo.title}
+                </span>
+                <div className="btn-group">
+                  <button className="btn-edit" onClick={() => handleEdit(todo)}>수정</button>
+                  <button className="btn-toggle" onClick={() => handleToggle(todo.id)}>
+                    {todo.done ? "취소" : "완료"}
+                  </button>
+                  <button className="btn-delete" onClick={() => handleDelete(todo.id)}>삭제</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
 
-      if (await requestWithPin(`/api/todos/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ title: newTitle.trim() })
-      })) {
-        loadTodos();
-      }
-    };
-
-    const toggleTodo = async (id) => {
-      if (await requestWithPin(`/api/todos/${id}`, { method: "PATCH" })) loadTodos();
-    };
-
-    const deleteTodo = async (id) => {
-      if (await requestWithPin(`/api/todos/${id}`, { method: "DELETE" })) loadTodos();
-    };
-
-    loadInfo();
-    loadTodos();
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
   </script>
 </body>
 </html>

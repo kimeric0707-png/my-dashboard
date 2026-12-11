@@ -1,3 +1,4 @@
 node_modules
 todos.db
 todos.json
+.env
