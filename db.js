@@ -1,10 +1,9 @@
-const { DatabaseSync } = require("node:sqlite");
-const db = new DatabaseSync("todos.db");
+const { createClient } = require("@libsql/client");
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS todos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
+const client = createClient({
+  url: (process.env.TURSO_DATABASE_URL || "file:todos.db").trim(),
+  authToken: process.env.TURSO_AUTH_TOKEN ? process.env.TURSO_AUTH_TOKEN.trim() : undefined
+});
     category TEXT DEFAULT '📌 일반',
     done INTEGER DEFAULT 0
   )

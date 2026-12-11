@@ -5,7 +5,8 @@ const app = express();
 app.use(express.json());
 app.use(express.static("public"));
 
-const SECRET_PIN = process.env.ADMIN_PIN || "1234";
+// 환경변수 복사 시 앞뒤 공백이 들어가도 안전하게 제거(.trim)
+const SECRET_PIN = (process.env.ADMIN_PIN || "1234").trim();
 
 const checkPin = (req, res, next) => {
   if (req.headers["x-pin"] !== SECRET_PIN) {
@@ -14,7 +15,6 @@ const checkPin = (req, res, next) => {
   next();
 };
 
-// 날씨 숫자 코드를 예쁜 이모지로 바꿔주는 도우미 함수
 const getWeatherText = (code) => {
   if (code === 0) return "☀️ 맑음";
   if (code <= 3) return "⛅ 구름조금";
@@ -24,57 +24,102 @@ const getWeatherText = (code) => {
   return "🌤️ 보통";
 };
 
-// [상단 전광판 API] 환율 + 서울 실시간 날씨 한 번에 가져오기!
-app.get("/api/info", async (req, res) => {
+// 1. 환율 독립 조회 (날씨가 실패해도 환율은 무조건 표시!)
+const fetchUsdRate = async () => {
   try {
-    // 환율과 서울 날씨를 동시에 요청!
-    const [rateRes, weatherRes] = await Promise.all([
-      fetch("https://open.er-api.com/v6/latest/USD"),
-      fetch("https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.9780&current=temperature_2m,weather_code")
-    ]);
+    const res = await fetch("https://open.er-api.com/v6/latest/USD");
+    const data = await res.json();
+    return data?.rates?.KRW ? Math.round(data.rates.KRW) : "-";
+  } catch (e) {
+    return "-";
+  }
+};
 
-    const rateData = await rateRes.json();
-    const weatherData = await weatherRes.json();
+// 2. 서울 날씨 2중 백업 조회 (1순위 막히면 2순위 기상청으로 자동 우회!)
+const fetchSeoulWeather = async () => {
+  try {
+    const res = await fetch(
+      "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.9780&current=temperature_2m,weather_code",
+      { headers: { "User-Agent": "MyDashboardApp/1.0" } }
+    );
+    const data = await res.json();
+    if (data?.current && typeof data.current.temperature_2m === "number") {
+      return {
+        temp: data.current.temperature_2m,
+        weather: getWeatherText(data.current.weather_code)
+      };
+    }
+  } catch (e) {
+    // 1순위 실패 시 아래 2순위로 자동 이동
+  }
 
-    res.json({
-      usdToKrw: Math.round(rateData.rates.KRW),
-      temp: weatherData.current.temperature_2m,
-      weather: getWeatherText(weatherData.current.weather_code)
-    });
-  } catch (error) {
-    res.json({ usdToKrw: "-", temp: "-", weather: "날씨 조회 실패" });
+  try {
+    const res = await fetch(
+      "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=37.5665&lon=126.9780",
+      { headers: { "User-Agent": "MyDashboardApp/1.0 (github.com/kimeric0707-png)" } }
+    );
+    const data = await res.json();
+    const current = data?.properties?.timeseries?.[0]?.data;
+    if (current) {
+      const temp = current.instant.details.air_temperature;
+      const symbol = current.next_1_hours?.summary?.symbol_code || "";
+      let weather = "🌤️ 보통";
+      if (symbol.includes("clearsky") || symbol.includes("fair")) weather = "☀️ 맑음";
+      else if (symbol.includes("cloud")) weather = "⛅ 구름";
+      else if (symbol.includes("fog")) weather = "🌫️ 안개";
+      else if (symbol.includes("rain") || symbol.includes("sleet")) weather = "🌧️ 비";
+      else if (symbol.includes("snow")) weather = "❄️ 눈";
+      return { temp, weather };
+    }
+  } catch (e) {
+    // 2순위도 실패 시 기본 문구 반환
+  }
+
+  return { temp: "-", weather: "날씨 점검중" };
+};
+
+app.get("/api/info", async (req, res) => {
+  const [usdToKrw, weatherInfo] = await Promise.all([
+    fetchUsdRate(),
+    fetchSeoulWeather()
+  ]);
+  res.json({
+    usdToKrw,
+    temp: weatherInfo.temp,
+    weather: weatherInfo.weather
+  });
+});
+
+app.get("/api/todos", async (req, res) => {
+  try {
+    res.json(await db.getTodos());
+  } catch (e) {
+    console.error("DB 조회 오류:", e.message);
+    res.status(500).json([]);
   }
 });
 
-// [Read] 목록 조회
-app.get("/api/todos", (req, res) => {
-  res.json(db.getTodos());
-});
-
-// [Create] 카테고리 + 제목 추가
-app.post("/api/todos", checkPin, (req, res) => {
-  db.addTodo(req.body.title, req.body.category);
+app.post("/api/todos", checkPin, async (req, res) => {
+  await db.addTodo(req.body.title, req.body.category);
   res.json({ ok: true });
 });
 
-// [Update] 새 제목이 들어오면 '글자 수정', 없으면 '완료 체크 토글'!
-app.patch("/api/todos/:id", checkPin, (req, res) => {
+app.patch("/api/todos/:id", checkPin, async (req, res) => {
   const id = Number(req.params.id);
   if (req.body && req.body.title) {
-    db.updateTodoTitle(id, req.body.title);
+    await db.updateTodoTitle(id, req.body.title);
   } else {
-    db.toggleTodo(id);
+    await db.toggleTodo(id);
   }
   res.json({ ok: true });
 });
 
-// [Delete] 삭제
-app.delete("/api/todos/:id", checkPin, (req, res) => {
-  db.deleteTodo(Number(req.params.id));
+app.delete("/api/todos/:id", checkPin, async (req, res) => {
+  await db.deleteTodo(Number(req.params.id));
   res.json({ ok: true });
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🌤️ 풀옵션 대시보드 오픈! http://localhost:${PORT}`);
+  console.log(`☁️ 클라우드 DB 연동 서버 오픈! http://localhost:${PORT}`);
 });
