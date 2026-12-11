@@ -142,7 +142,7 @@
       const [chatInput, setChatInput] = useState("");
       const [chatLoading, setChatLoading] = useState(false);
       const [messages, setMessages] = useState([
-        { role: "assistant", text: "안녕하세요! 일정 정리, 영종도 날씨, 맛집·공부 계획 등 무엇이든 편하게 물어보세요 😊" }
+        { role: "assistant", text: "안녕하세요! '내일 영어 공부 추가해줘', '스시 먹기 완료해줘'처럼 말씀하시면 제가 직접 일정도 등록·관리해 드려요 😊" }
       ]);
       const chatEndRef = useRef(null);
 
@@ -387,6 +387,11 @@
             ...nextMessages,
             { role: "assistant", text: data.error ? "⚠️ " + data.error : data.reply }
           ]);
+
+          // ⚡ AI가 DB에 할 일을 추가/완료/삭제했다면 즉시 화면 목록 새로고침!
+          if (data.didMutate) {
+            loadTodos();
+          }
         } catch (err) {
           setMessages([...nextMessages, { role: "assistant", text: "⚠️ 통신 오류가 발생했습니다." }]);
         } finally {

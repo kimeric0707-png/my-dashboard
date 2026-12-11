@@ -414,27 +414,92 @@ app.post("/api/ai-chat", requireAuth, async (req, res) => {
     const weather = req.body?.weather || "맑음";
     const temp = req.body?.temp ?? "-";
 
-    const todos = await db.getTodosByUser(req.user.userId);
-    const todoSummary = todos
-      .map((t) => `${t.done ? "[완료]" : "[진행중]"} ${t.title}${t.due_date ? ` (목표일:${t.due_date})` : ""}`)
-      .join("; ") || "등록된 할 일 없음";
+    if (history.length === 0) {
+      return res.status(400).json({ error: "메시지를 입력해 주세요." });
+    }
 
-    const systemPrompt = `당신은 '${req.user.username}'님의 다정하고 유능한 개인 AI 비서입니다.
-현재 인천 ${LOCATION.name} 실시간 날씨는 ${weather} (${temp}°C)이며, 오늘 날짜는 ${new Date().toISOString().slice(0, 10)}입니다.
-현재 사용자의 할 일 목록: ${todoSummary}
-사용자의 질문이나 일상 대화에 친근하고 센스 있게 한국어로 답변하세요. 답변은 읽기 편하게 2~5문장 정도로 간결하게 작성하세요.`;
+    // 한국 표준시(KST) 기준 오늘 날짜 계산 ("내일", "모레" D-Day 자동 계산용)
+    const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const todos = await db.getTodosByUser(req.user.userId);
+    const todoSummary =
+      todos
+        .map(
+          (t) =>
+            `(ID:${t.id}) ${t.done ? "[완료]" : "[진행중]"} [${t.category || "📌 일반"}] ${t.title}${
+              t.due_date ? ` (마감:${t.due_date})` : ""
+            }`
+        )
+        .join("\n") || "등록된 할 일 없음";
+
+    const systemPrompt = `당신은 '${req.user.username}'님의 다정하고 유능한 개인 AI 비서(에이전트)입니다.
+현재 인천 ${LOCATION.name} 날씨: ${weather} (${temp}°C)
+오늘 날짜(한국 기준): ${kstToday}
+
+[현재 사용자의 할 일 목록]
+${todoSummary}
+
+[역할 및 명령 실행 규칙]
+1. 일상 대화나 질문에는 친근하고 간결하게(2~4문장) 한국어로 답변하세요.
+2. 사용자가 할 일 **추가 / 완료(또는 취소) / 삭제**를 요청하면, 친절한 안내 답변을 작성한 뒤 **반드시 응답 맨 마지막 줄에** 아래 형식의 <ACTION_JSON> 태그를 정확히 붙여 출력하세요. (여러 개 동시 요청도 배열에 담아 한 번에 처리 가능)
+   - 허용 카테고리: "📌 일반", "🍲 맛집", "💻 공부", "🏃 운동" 중 문맥에 가장 잘 맞는 것 자동 선택
+   - 날짜 언급("내일", "다음 주 금요일", "12월 25일" 등)이 있으면 오늘(${kstToday}) 기준으로 계산해 "YYYY-MM-DD" 형식으로 넣고, 언급이 없으면 ""(빈 문자열)로 넣으세요.
+   - 완료/삭제 요청 시 위 할 일 목록에서 제목이 일치하는 항목의 숫자 ID를 찾아 넣으세요.
+
+출력 예시 (할 일 추가 요청 시):
+네! 내일 일정에 운동으로 등록해 두었어요 💪
+<ACTION_JSON>[{"type":"add","title":"헬스장 가기","category":"🏃 운동","dueDate":"2026-12-12"}]</ACTION_JSON>
+
+출력 예시 (완료 또는 삭제 요청 시):
+스시 먹기 일정을 완료 처리했습니다! 🍣
+<ACTION_JSON>[{"type":"toggle","id":3}]</ACTION_JSON>
+(삭제일 경우: {"type":"delete","id":3})
+
+주의: 할 일 변경 요청이 없는 일반 대화일 때는 <ACTION_JSON> 태그를 절대 출력하지 마세요.`;
 
     const contents = history.slice(-10).map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: String(m.text || "") }]
     }));
 
-    if (contents.length === 0) {
-      return res.status(400).json({ error: "메시지를 입력해 주세요." });
+    const rawReply = await callGemini(contents, systemPrompt);
+
+    // 🛠️ AI 응답에서 <ACTION_JSON> 명령표를 추출하여 실제 DB에 반영!
+    let cleanReply = rawReply;
+    let didMutate = false;
+    const actionMatch = rawReply.match(/<ACTION_JSON>([\s\S]*?)<\/ACTION_JSON>/);
+
+    if (actionMatch) {
+      cleanReply = rawReply.replace(/<ACTION_JSON>[\s\S]*?<\/ACTION_JSON>/g, "").trim();
+      try {
+        const actions = JSON.parse(actionMatch[1].trim());
+        const allowedCats = ["📌 일반", "🍲 맛집", "💻 공부", "🏃 운동"];
+
+        if (Array.isArray(actions)) {
+          for (const act of actions) {
+            if (act.type === "add" && act.title) {
+              const cat = allowedCats.includes(act.category) ? act.category : "📌 일반";
+              const due = /^\d{4}-\d{2}-\d{2}$/.test(act.dueDate || "") ? act.dueDate : "";
+              await db.addTodo(req.user.userId, String(act.title).trim(), cat, due);
+              didMutate = true;
+            } else if (act.type === "toggle" && act.id) {
+              await db.toggleTodo(req.user.userId, Number(act.id));
+              didMutate = true;
+            } else if (act.type === "delete" && act.id) {
+              await db.deleteTodo(req.user.userId, Number(act.id));
+              didMutate = true;
+            }
+          }
+        }
+      } catch (parseErr) {
+        console.error("AI 액션 파싱 오류:", parseErr.message);
+      }
     }
 
-    const reply = await callGemini(contents, systemPrompt);
-    res.json({ reply });
+    res.json({
+      reply: cleanReply || "✅ 요청하신 일정을 반영했습니다!",
+      didMutate
+    });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
