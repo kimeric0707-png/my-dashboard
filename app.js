@@ -193,7 +193,7 @@ app.delete("/api/account", requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-// 🌊 인천·영종도 물때표 계산 (날짜·요일 표시 + 오늘/내일 2일치 생성!)
+// 🌊 인천·영종도 물때표 계산 (오늘 + 내일)
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 const getWestSeaMulName = (lunarAge) => {
@@ -214,7 +214,6 @@ const formatHHMM = (dateObj) => {
   return `${hh}:${mm}`;
 };
 
-// 특정 일자(dayOffset: 0 = 오늘, 1 = 내일)의 영종도 물때 계산
 const calculateDayTide = (dayOffset = 0) => {
   const now = new Date();
   const targetKst = new Date(now.getTime() + 9 * 3600 * 1000 + dayOffset * 86400000);
@@ -306,12 +305,13 @@ const fetchYeongjongTide = async () => {
   const todayCalc = calculateDayTide(0);
   const tomorrowCalc = calculateDayTide(1);
 
-  // 현재 시각 기준 다음 만조/간조 안내 (오늘 남은 물때가 없으면 내일 첫 물때로 안내!)
   const nowMs = Date.now();
   const upcoming = [...todayCalc.rawEvents, ...tomorrowCalc.rawEvents].find((ev) => ev.timestamp > nowMs);
   let currentFlow = "🌊 조석 전환 중";
   if (upcoming) {
-    const isTomorrow = upcoming.timestamp >= tomorrowCalc.rawEvents[0]?.timestamp && !todayCalc.rawEvents.some((e) => e.timestamp === upcoming.timestamp);
+    const isTomorrow =
+      upcoming.timestamp >= tomorrowCalc.rawEvents[0]?.timestamp &&
+      !todayCalc.rawEvents.some((e) => e.timestamp === upcoming.timestamp);
     const prefix = isTomorrow ? "내일 " : "";
     currentFlow =
       upcoming.type === "만조"
@@ -324,7 +324,6 @@ const fetchYeongjongTide = async () => {
     fetchSingleKhoaDay(khoaKey, tomorrowCalc)
   ]);
 
-  // 클라이언트로 보낼 때 불필요한 내부 rawEvents 제거
   const cleanDay = ({ rawEvents, ...rest }) => rest;
 
   return {
@@ -334,83 +333,156 @@ const fetchYeongjongTide = async () => {
   };
 };
 
-// 🌤️ 날씨 & 환율 & 2일치 물때 통합 API
-const getWeatherText = (code) => {
-  if (code === 0) return "☀️ 맑음";
-  if (code <= 3) return "⛅ 구름조금";
-  if (code <= 48) return "🌫️ 안개";
-  if (code <= 67 || (code >= 80 && code <= 82)) return "🌧️ 비";
-  if (code <= 77 || code >= 85) return "❄️ 눈";
-  return "🌤️ 보통";
+// 🌤️ 영종도 현재 날씨 + 7일 주간 날씨 조회 (환율 완전 삭제 & 2중 백업)
+const getWeatherDetail = (code) => {
+  if (code === 0) return { icon: "☀️", text: "맑음" };
+  if (code <= 2) return { icon: "⛅", text: "구름조금" };
+  if (code === 3) return { icon: "☁️", text: "흐림" };
+  if (code <= 48) return { icon: "🌫️", text: "안개" };
+  if (code <= 67 || (code >= 80 && code <= 82)) return { icon: "🌧️", text: "비" };
+  if (code <= 77 || code >= 85) return { icon: "❄️", text: "눈" };
+  return { icon: "🌤️", text: "보통" };
 };
 
-const fetchUsdRate = async () => {
-  try {
-    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
-      signal: AbortSignal.timeout(5000)
-    });
-    const data = await res.json();
-    return data?.rates?.KRW ? Math.round(data.rates.KRW) : "-";
-  } catch (e) {
-    return "-";
-  }
+const getSymbolDetail = (symbol = "") => {
+  if (symbol.includes("clearsky") || symbol.includes("fair")) return { icon: "☀️", text: "맑음" };
+  if (symbol.includes("partlycloudy")) return { icon: "⛅", text: "구름조금" };
+  if (symbol.includes("cloud")) return { icon: "☁️", text: "흐림" };
+  if (symbol.includes("fog")) return { icon: "🌫️", text: "안개" };
+  if (symbol.includes("snow")) return { icon: "❄️", text: "눈" };
+  if (symbol.includes("rain") || symbol.includes("sleet")) return { icon: "🌧️", text: "비" };
+  return { icon: "🌤️", text: "보통" };
+};
+
+const formatDateLabel = (ymdStr, idx) => {
+  const [y, m, d] = ymdStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const wd = WEEKDAYS[dt.getUTCDay()];
+  const dayName = idx === 0 ? "오늘" : idx === 1 ? "내일" : `${wd}요일`;
+  return {
+    date: ymdStr,
+    shortDate: `${m}.${d}`,
+    weekday: wd,
+    dayName
+  };
 };
 
 const fetchLocalWeather = async () => {
+  // 1순위: Open-Meteo (현재 기온 + 7일 주간 최저/최고/강수확률)
   try {
-    const res = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&current=temperature_2m,weather_code`,
-      {
-        headers: { "User-Agent": "MyDashboardApp/2.3" },
-        signal: AbortSignal.timeout(4000)
-      }
-    );
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=7`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "MyDashboardApp/2.4" },
+      signal: AbortSignal.timeout(4500)
+    });
     const data = await res.json();
-    if (data?.current && typeof data.current.temperature_2m === "number") {
+    if (data?.current && Array.isArray(data?.daily?.time)) {
+      const cur = getWeatherDetail(data.current.weather_code);
+      const weekly = data.daily.time.map((ymd, idx) => {
+        const w = getWeatherDetail(data.daily.weather_code[idx]);
+        const labels = formatDateLabel(ymd, idx);
+        return {
+          ...labels,
+          icon: w.icon,
+          text: w.text,
+          min: Math.round(data.daily.temperature_2m_min[idx]),
+          max: Math.round(data.daily.temperature_2m_max[idx]),
+          pop: data.daily.precipitation_probability_max?.[idx] ?? 0
+        };
+      });
+
       return {
         temp: data.current.temperature_2m,
-        weather: getWeatherText(data.current.weather_code)
+        weather: `${cur.icon} ${cur.text}`,
+        weekly
       };
     }
   } catch (e) {}
 
+  // 2순위 백업: MET Norway (클라우드 IP 차단 시 자동 우회 + 7일 주간 집계)
   try {
     const res = await fetch(
       `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LOCATION.lat}&lon=${LOCATION.lon}`,
       {
-        headers: { "User-Agent": "MyDashboardApp/2.3 (github.com/kimeric0707-png)" },
+        headers: { "User-Agent": "MyDashboardApp/2.4 (github.com/kimeric0707-png)" },
         signal: AbortSignal.timeout(5000)
       }
     );
     const data = await res.json();
-    const current = data?.properties?.timeseries?.[0]?.data;
-    if (current) {
-      const temp = current.instant.details.air_temperature;
-      const symbol = current.next_1_hours?.summary?.symbol_code || "";
-      let weather = "🌤️ 보통";
-      if (symbol.includes("clearsky") || symbol.includes("fair")) weather = "☀️ 맑음";
-      else if (symbol.includes("cloud")) weather = "⛅ 구름";
-      else if (symbol.includes("fog")) weather = "🌫️ 안개";
-      else if (symbol.includes("rain") || symbol.includes("sleet")) weather = "🌧️ 비";
-      else if (symbol.includes("snow")) weather = "❄️ 눈";
-      return { temp, weather };
+    const series = data?.properties?.timeseries;
+    if (Array.isArray(series) && series.length > 0) {
+      const first = series[0].data;
+      const curTemp = first.instant.details.air_temperature;
+      const curSym = getSymbolDetail(first.next_1_hours?.summary?.symbol_code || first.next_6_hours?.summary?.symbol_code || "");
+
+      // KST 날짜별로 최저/최고 기온 및 대표 날씨 아이콘 집계
+      const byDate = new Map();
+      for (const item of series) {
+        const kst = new Date(new Date(item.time).getTime() + 9 * 3600 * 1000);
+        const ymd = kst.toISOString().slice(0, 10);
+        const hr = kst.getUTCHours();
+        const t = item.data?.instant?.details?.air_temperature;
+        const sym =
+          item.data?.next_1_hours?.summary?.symbol_code ||
+          item.data?.next_6_hours?.summary?.symbol_code ||
+          item.data?.next_12_hours?.summary?.symbol_code ||
+          "";
+        const precip =
+          item.data?.next_1_hours?.details?.precipitation_amount ??
+          item.data?.next_6_hours?.details?.precipitation_amount ??
+          0;
+
+        if (!byDate.has(ymd)) {
+          byDate.set(ymd, { min: t, max: t, noonSym: sym, maxPrecip: precip });
+        } else {
+          const rec = byDate.get(ymd);
+          if (typeof t === "number") {
+            rec.min = Math.min(rec.min, t);
+            rec.max = Math.max(rec.max, t);
+          }
+          if (hr >= 11 && hr <= 15 && sym) rec.noonSym = sym;
+          if (!rec.noonSym && sym) rec.noonSym = sym;
+          rec.maxPrecip = Math.max(rec.maxPrecip, precip);
+        }
+      }
+
+      const weekly = Array.from(byDate.entries())
+        .slice(0, 7)
+        .map(([ymd, rec], idx) => {
+          const w = getSymbolDetail(rec.noonSym);
+          const labels = formatDateLabel(ymd, idx);
+          const pop = rec.maxPrecip >= 2 ? 80 : rec.maxPrecip >= 0.3 ? 50 : rec.maxPrecip > 0 ? 20 : 0;
+          return {
+            ...labels,
+            icon: w.icon,
+            text: w.text,
+            min: Math.round(rec.min),
+            max: Math.round(rec.max),
+            pop
+          };
+        });
+
+      return {
+        temp: curTemp,
+        weather: `${curSym.icon} ${curSym.text}`,
+        weekly
+      };
     }
   } catch (e) {}
 
-  return { temp: "-", weather: "날씨 점검중" };
+  return { temp: "-", weather: "날씨 점검중", weekly: [] };
 };
 
 app.get("/api/info", async (req, res) => {
-  const [usdToKrw, weatherInfo, tide] = await Promise.all([
-    fetchUsdRate(),
+  const [weatherInfo, tide] = await Promise.all([
     fetchLocalWeather(),
     fetchYeongjongTide()
   ]);
   res.json({
     location: LOCATION.name,
-    usdToKrw,
     temp: weatherInfo.temp,
     weather: weatherInfo.weather,
+    weekly: weatherInfo.weekly,
     tide
   });
 });
@@ -507,14 +579,19 @@ const formatTideDaysForPrompt = (tide) => {
     .join(" / ");
 };
 
+const formatWeeklyForPrompt = (weekly = []) => {
+  return weekly
+    .map((w) => `${w.shortDate}(${w.weekday}) ${w.text} ${w.min}~${w.max}°C(강수${w.pop}%)`)
+    .join(", ");
+};
+
 app.post("/api/ai-briefing", requireAuth, async (req, res) => {
   try {
-    const [todos, tide] = await Promise.all([
+    const [todos, tide, weatherInfo] = await Promise.all([
       db.getTodosByUser(req.user.userId),
-      fetchYeongjongTide()
+      fetchYeongjongTide(),
+      fetchLocalWeather()
     ]);
-    const weather = req.body?.weather || "맑음";
-    const temp = req.body?.temp ?? "-";
 
     const remaining = todos
       .filter((t) => !t.done)
@@ -526,11 +603,12 @@ app.post("/api/ai-briefing", requireAuth, async (req, res) => {
     const todoListText = remaining.length > 0 ? remaining.join(", ") : "남은 할 일 없음 (모두 완료!)";
 
     const prompt = `사용자 이름: ${req.user.username}
-현재 인천 ${LOCATION.name} 날씨: ${weather} (${temp}°C)
+현재 인천 ${LOCATION.name} 날씨: ${weatherInfo.weather} (${weatherInfo.temp}°C)
+영종도 주간 예보: ${formatWeeklyForPrompt(weatherInfo.weekly)}
 ${LOCATION.name} 오늘·내일 물때표: ${formatTideDaysForPrompt(tide)}
 남은 할 일 목록: ${todoListText}
 
-사용자 이름을 다정하게 부르며 ${LOCATION.name} 날씨와 오늘·내일 물때(갯벌/바다 산책 참고용 한마디)를 가볍게 언급하고, 남은 할 일 중 무엇부터 어떤 순서로 하면 좋을지 3~4문장으로 기분 좋게 브리핑해 주세요.`;
+사용자 이름을 다정하게 부르며 ${LOCATION.name} 오늘·이번 주 날씨 흐름과 물때를 가볍게 언급하고, 남은 할 일 중 무엇부터 어떤 순서로 하면 좋을지 3~4문장으로 기분 좋게 브리핑해 주세요.`;
 
     const briefing = await callGemini([{ role: "user", parts: [{ text: prompt }] }]);
     res.json({ briefing });
@@ -542,17 +620,15 @@ ${LOCATION.name} 오늘·내일 물때표: ${formatTideDaysForPrompt(tide)}
 app.post("/api/ai-chat", requireAuth, async (req, res) => {
   try {
     const history = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const weather = req.body?.weather || "맑음";
-    const temp = req.body?.temp ?? "-";
-
     if (history.length === 0) {
       return res.status(400).json({ error: "메시지를 입력해 주세요." });
     }
 
     const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const [todos, tide] = await Promise.all([
+    const [todos, tide, weatherInfo] = await Promise.all([
       db.getTodosByUser(req.user.userId),
-      fetchYeongjongTide()
+      fetchYeongjongTide(),
+      fetchLocalWeather()
     ]);
 
     const todoSummary =
@@ -566,7 +642,8 @@ app.post("/api/ai-chat", requireAuth, async (req, res) => {
         .join("\n") || "등록된 할 일 없음";
 
     const systemPrompt = `당신은 '${req.user.username}'님의 다정하고 유능한 개인 AI 비서(에이전트)입니다.
-현재 인천 ${LOCATION.name} 날씨: ${weather} (${temp}°C)
+현재 인천 ${LOCATION.name} 날씨: ${weatherInfo.weather} (${weatherInfo.temp}°C)
+영종도 7일 주간 날씨: ${formatWeeklyForPrompt(weatherInfo.weekly)}
 현재 조석 흐름: ${tide.currentFlow}
 영종도 오늘·내일 물때표: ${formatTideDaysForPrompt(tide)}
 오늘 날짜(한국 기준): ${kstToday}
@@ -575,7 +652,7 @@ app.post("/api/ai-chat", requireAuth, async (req, res) => {
 ${todoSummary}
 
 [역할 및 명령 실행 규칙]
-1. 일상 대화, 영종도 오늘·내일 물때(갯벌/해루질/만조/간조) 질문, 일정 상담에는 친근하고 간결하게(2~4문장) 한국어로 답변하세요.
+1. 일상 대화, 영종도 주간 날씨(비/눈 소식), 오늘·내일 물때(갯벌/해루질/만조/간조) 질문, 일정 상담에는 친근하고 간결하게(2~4문장) 한국어로 답변하세요.
 2. 사용자가 할 일 **추가 / 완료(또는 취소) / 삭제**를 요청하면, 친절한 답변 뒤 **반드시 응답 맨 마지막 줄에** <ACTION_JSON> 태그를 붙여 출력하세요.
    - 허용 카테고리: "📌 일반", "🍲 맛집", "💻 공부", "🏃 운동" 중 자동 선택
    - 날짜 언급이 있으면 오늘(${kstToday}) 기준으로 계산해 "YYYY-MM-DD" 형식으로 넣고, 없으면 ""로 넣으세요.
@@ -633,5 +710,5 @@ ${todoSummary}
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🌊 영종도 2일치 물때표 + AI 에이전트 서버 오픈! http://localhost:${PORT}`);
+  console.log(`🌤️ 영종도 주간날씨 + 2일 물때표 + AI 에이전트 서버 오픈! http://localhost:${PORT}`);
 });

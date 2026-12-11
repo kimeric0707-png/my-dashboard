@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🩷 우리가족 스마트 대시보드 🩷</title>
+  <title>💖 AI 스마트 대시보드 Pro</title>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -12,7 +12,7 @@
     body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 24px 12px; }
     .container { max-width: 740px; margin: 0 auto; background: #1e293b; padding: 26px; border-radius: 20px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
 
-    /* 👑 맨 위로 올라온 상단 헤더 (제목 + 계정/로그아웃) */
+    /* 👑 1. 최상단 헤더 (제목 + 계정/로그아웃) */
     .top-row {
       display: flex;
       justify-content: space-between;
@@ -30,7 +30,7 @@
     .small-btn:hover { background: #475569; }
     .subtitle { color: #94a3b8; margin: 0 0 14px; font-size: 13px; }
 
-    /* ⚙️ 상단 계정 바 바로 아래에서 열리는 계정 관리 패널 */
+    /* ⚙️ 계정 관리 패널 */
     .account-panel { background: #0f172a; border: 1px solid #475569; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
     .account-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
     .account-row input { flex: 1; min-width: 170px; padding: 9px 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 13px; }
@@ -38,33 +38,70 @@
     .btn-warn { background: #b45309; color: #fef3c7; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
     .btn-danger-solid { background: #dc2626; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
 
-    /* 🌤️ 영종도 날씨 & 환율 히어로 배너 */
-    .info-banner {
-      background: linear-gradient(135deg, #1e3a5f, #334155);
-      border: 1px solid #38bdf8;
+    /* 🌤️ 영종도 오늘 날씨 + 7일 주간 예보 통합 카드 (달러 삭제 완료) */
+    .weather-card {
+      background: linear-gradient(135deg, #1e3a5f, #27374d);
+      border: 1.5px solid #38bdf8;
       color: #f0f9ff;
-      padding: 18px 22px;
+      padding: 18px 20px;
       border-radius: 16px;
       margin-bottom: 14px;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.2);
+    }
+    .weather-today-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.2);
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.25);
     }
     .weather-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .weather-loc { font-size: 18px; color: #7dd3fc; font-weight: bold; }
-    .weather-temp { font-size: 25px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
-    .usd-box {
+    .weather-loc { font-size: 18px; color: #7dd3fc; font-weight: 800; }
+    .weather-temp { font-size: 27px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
+    .weather-today-summary {
       background: rgba(15, 23, 42, 0.55);
-      border: 1px solid #475569;
-      padding: 9px 14px;
-      border-radius: 12px;
-      font-size: 15px;
+      border: 1px solid rgba(125, 211, 252, 0.3);
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 13.5px;
       font-weight: bold;
-      color: #fde047;
+      color: #e0f2fe;
     }
+
+    /* 📅 7일 주간 날씨 가로 그리드 */
+    .weekly-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .weekly-day {
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 10px 4px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .weekly-day.is-today {
+      background: rgba(2, 132, 199, 0.32);
+      border-color: #38bdf8;
+    }
+    .w-dayname { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+    .w-dayname.sun { color: #fda4af; }
+    .w-dayname.sat { color: #7dd3fc; }
+    .w-date { font-size: 11px; color: #94a3b8; }
+    .w-icon { font-size: 22px; margin: 2px 0; line-height: 1.1; }
+    .w-pop { font-size: 11px; font-weight: bold; color: #38bdf8; min-height: 15px; }
+    .w-temps { font-size: 12.5px; font-weight: 800; letter-spacing: -0.3px; }
+    .w-min { color: #93c5fd; }
+    .w-sep { color: #64748b; margin: 0 2px; }
+    .w-max { color: #fca5a5; }
 
     /* 🌊 오늘 + 내일 가로(좌우 2열) 영종도 물때표 위젯 */
     .tide-card {
@@ -172,13 +209,21 @@
       white-space: nowrap;
     }
 
-    /* 📱 모바일 화면 자동 최적화 */
+    /* 📱 모바일 화면 자동 최적화 (주간 날씨 7칸 & 물때표 2열 모두 가로 유지) */
     @media (max-width: 560px) {
-      .container { padding: 16px 12px; }
+      .container { padding: 16px 10px; }
       h1 { font-size: 18.5px; }
-      .info-banner { padding: 14px 16px; }
-      .weather-temp { font-size: 21px; }
-      .usd-box { font-size: 13.5px; padding: 7px 11px; }
+
+      .weather-card { padding: 14px 10px; }
+      .weather-temp { font-size: 22px; }
+      .weather-today-summary { font-size: 12px; padding: 5px 10px; }
+      .weekly-grid { gap: 4px; }
+      .weekly-day { padding: 8px 2px; border-radius: 9px; }
+      .w-dayname { font-size: 11px; }
+      .w-date { font-size: 10px; }
+      .w-icon { font-size: 18px; }
+      .w-pop { font-size: 10px; }
+      .w-temps { font-size: 11px; }
 
       .tide-card { padding: 13px 10px; }
       .tide-title { font-size: 16.5px; }
@@ -284,7 +329,7 @@
         location: "영종도",
         weather: "⏳ 날씨 확인중",
         temp: "-",
-        usdToKrw: "-",
+        weekly: [],
         tide: null
       });
       const [token, setToken] = useState(() => localStorage.getItem("authToken") || "");
@@ -316,7 +361,7 @@
       const [messages, setMessages] = useState([
         {
           role: "assistant",
-          text: "안녕하세요! '내일 간조 시간 언제야?'처럼 오늘·내일 물때를 물어보시거나, '내일 영어 공부 추가해줘'라고 말씀하시면 일정도 직접 등록해 드려요 🌊😊"
+          text: "안녕하세요! 이번 주 영종도 주간 날씨나 오늘·내일 물때를 물어보시거나, '내일 영어 공부 추가해줘'라고 말씀하시면 일정도 직접 등록해 드려요 🌊😊"
         }
       ]);
       const chatEndRef = useRef(null);
@@ -513,12 +558,9 @@
 
       const handleAiBriefing = async () => {
         setAiLoading(true);
-        setAiText("⏳ 영종도 날씨·물때와 D-Day 일정을 분석하고 있습니다...");
+        setAiText("⏳ 영종도 주간 날씨·물때와 D-Day 일정을 분석하고 있습니다...");
         try {
-          const res = await authFetch("/api/ai-briefing", {
-            method: "POST",
-            body: JSON.stringify({ weather: info.weather, temp: info.temp })
-          });
+          const res = await authFetch("/api/ai-briefing", { method: "POST" });
           if (!res) return;
           const data = await res.json();
           setAiText(data.error ? "⚠️ " + data.error : data.briefing);
@@ -542,11 +584,7 @@
         try {
           const res = await authFetch("/api/ai-chat", {
             method: "POST",
-            body: JSON.stringify({
-              messages: nextMessages,
-              weather: info.weather,
-              temp: info.temp
-            })
+            body: JSON.stringify({ messages: nextMessages })
           });
           if (!res) return;
           const data = await res.json();
@@ -570,13 +608,15 @@
 
       const remainingCount = todos.filter((t) => !t.done).length;
       const tideDays = info.tide?.days || [];
+      const weekly = info.weekly || [];
+      const todayForecast = weekly[0];
 
       return (
         <div className="container">
-          {/* 👑 1. 맨 위 상단: 제목 & 계정 바 */}
+          {/* 👑 1. 최상단: 제목 & 계정 바 */}
           <div className="top-row">
             <h1>
-              🩷 우리가족 스마트 대시보드 🩷 <span className="react-tag">⚛️ SaaS</span>
+              💖 AI 스마트 대시보드 <span className="react-tag">⚛️ SaaS</span>
             </h1>
             {token && (
               <div className="user-bar">
@@ -589,7 +629,6 @@
             )}
           </div>
 
-          {/* ⚙️ 계정/삭제 버튼 클릭 시 바로 아래에 펼쳐지는 관리 패널 */}
           {token && accountOpen && (
             <div className="account-panel">
               <strong>⚙️ 내 계정 및 데이터 관리</strong>
@@ -615,7 +654,6 @@
             </div>
           )}
 
-          {/* 🔐 로그인 전이면 제목 바로 아래에 로그인/회원가입 카드를 먼저 표시 */}
           {!token && (
             <div className="auth-card">
               <div className="auth-tabs">
@@ -782,13 +820,43 @@
             </div>
           )}
 
-          {/* 🌤️ 2. 영종도 날씨 & 환율 히어로 카드 */}
-          <div className="info-banner">
-            <div className="weather-main">
-              <span className="weather-loc">📍 {info.location || "영종도"}</span>
-              <span className="weather-temp">{info.weather} {info.temp}°C</span>
+          {/* 🌤️ 2. 영종도 오늘 날씨 + 7일 주간 날씨 통합 카드 (달러 삭제 완료) */}
+          <div className="weather-card">
+            <div className="weather-today-row">
+              <div className="weather-main">
+                <span className="weather-loc">📍 {info.location || "영종도"}</span>
+                <span className="weather-temp">{info.weather} {info.temp}°C</span>
+              </div>
+              {todayForecast && (
+                <div className="weather-today-summary">
+                  오늘 최저 <span className="w-min">{todayForecast.min}°</span> / 최고 <span className="w-max">{todayForecast.max}°</span>
+                  {todayForecast.pop > 0 ? ` · 💧강수 ${todayForecast.pop}%` : ""}
+                </div>
+              )}
             </div>
-            <div className="usd-box">💵 1달러 {info.usdToKrw}원</div>
+
+            {weekly.length > 0 && (
+              <div className="weekly-grid">
+                {weekly.map((d, idx) => {
+                  const dayCls = d.weekday === "일" ? "sun" : d.weekday === "토" ? "sat" : "";
+                  return (
+                    <div key={d.date} className={`weekly-day ${idx === 0 ? "is-today" : ""}`}>
+                      <span className={`w-dayname ${dayCls}`}>
+                        {idx === 0 ? "오늘" : idx === 1 ? "내일" : d.weekday}
+                      </span>
+                      <span className="w-date">{d.shortDate}</span>
+                      <span className="w-icon" title={d.text}>{d.icon}</span>
+                      <span className="w-pop">{d.pop > 0 ? `💧${d.pop}%` : ""}</span>
+                      <div className="w-temps">
+                        <span className="w-min">{d.min}°</span>
+                        <span className="w-sep">/</span>
+                        <span className="w-max">{d.max}°</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* 🌊 3. 오늘 · 내일 가로 2열 영종도 물때표 */}
@@ -842,7 +910,7 @@
                   <span>🤖 <strong>Gemini AI 비서</strong></span>
                   <div className="ai-btn-group">
                     <button className="ai-btn" onClick={handleAiBriefing} disabled={aiLoading}>
-                      {aiLoading ? "⏳ 분석 중..." : "✨ 일정·물때 브리핑"}
+                      {aiLoading ? "⏳ 분석 중..." : "✨ 일정·날씨·물때 브리핑"}
                     </button>
                     <button
                       className="ai-btn chat-toggle"
@@ -869,7 +937,7 @@
                     <form className="chat-form" onSubmit={handleSendChat}>
                       <input
                         type="text"
-                        placeholder="예: 내일 간조 시간에 마시안 해변 산책 추가해줘!"
+                        placeholder="예: 이번 주 비 안 오는 날에 세차하기 추가해줘!"
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
                       />
