@@ -12,7 +12,33 @@
     body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 24px 12px; }
     .container { max-width: 740px; margin: 0 auto; background: #1e293b; padding: 26px; border-radius: 20px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
 
-    /* 🌤️ 대형 상단 영종도 날씨 & 환율 히어로 배너 */
+    /* 👑 맨 위로 올라온 상단 헤더 (제목 + 계정/로그아웃) */
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #334155;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 8px; }
+    .react-tag { background: #0891b2; color: #e0f2fe; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
+    .user-bar { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #cbd5e1; }
+    .small-btn { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 6px 11px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+    .small-btn:hover { background: #475569; }
+    .subtitle { color: #94a3b8; margin: 0 0 14px; font-size: 13px; }
+
+    /* ⚙️ 상단 계정 바 바로 아래에서 열리는 계정 관리 패널 */
+    .account-panel { background: #0f172a; border: 1px solid #475569; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+    .account-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .account-row input { flex: 1; min-width: 170px; padding: 9px 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 13px; }
+    .danger-zone { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #334155; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    .btn-warn { background: #b45309; color: #fef3c7; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
+    .btn-danger-solid { background: #dc2626; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
+
+    /* 🌤️ 영종도 날씨 & 환율 히어로 배너 */
     .info-banner {
       background: linear-gradient(135deg, #1e3a5f, #334155);
       border: 1px solid #38bdf8;
@@ -46,7 +72,7 @@
       border: 1.5px solid #0ea5e9;
       border-radius: 16px;
       padding: 18px 20px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
       box-shadow: 0 8px 22px rgba(14, 165, 233, 0.18);
     }
     .tide-top {
@@ -70,7 +96,6 @@
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
-    /* 핵심! PC와 모바일 모두 오늘·내일 두 날짜를 가로(2열)로 나란히 배치 */
     .tide-days-row {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -120,11 +145,7 @@
       font-size: 12px;
       border: 1px solid #7dd3fc;
     }
-    .tide-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .tide-list { display: flex; flex-direction: column; gap: 8px; }
     .tide-item {
       background: rgba(15, 23, 42, 0.8);
       border: 1px solid #334155;
@@ -151,9 +172,10 @@
       white-space: nowrap;
     }
 
-    /* 📱 모바일 화면에서도 두 날짜가 찌그러지지 않고 가로 2열로 한눈에 보이도록 자동 최적화 */
+    /* 📱 모바일 화면 자동 최적화 */
     @media (max-width: 560px) {
       .container { padding: 16px 12px; }
+      h1 { font-size: 18.5px; }
       .info-banner { padding: 14px 16px; }
       .weather-temp { font-size: 21px; }
       .usd-box { font-size: 13.5px; padding: 7px 11px; }
@@ -176,15 +198,8 @@
       .tide-level { font-size: 10.5px; padding: 3px 5px; }
     }
 
-    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
-    .react-tag { background: #0891b2; color: #e0f2fe; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
-    .user-bar { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #cbd5e1; }
-    .small-btn { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-    .subtitle { color: #94a3b8; margin-bottom: 16px; font-size: 13px; }
-
     /* 🔐 인증 카드 */
-    .auth-card { background: #0f172a; border: 1px solid #334155; padding: 22px; border-radius: 14px; margin-top: 14px; }
+    .auth-card { background: #0f172a; border: 1px solid #334155; padding: 22px; border-radius: 14px; margin-bottom: 18px; }
     .auth-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
     .auth-tab { flex: 1; padding: 10px 6px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 13px; }
     .auth-tab.active { background: #3b82f6; color: white; border-color: #3b82f6; }
@@ -198,14 +213,6 @@
     .auth-hint { color: #94a3b8; font-size: 12px; margin: -4px 0 12px; line-height: 1.5; }
     .auth-error { color: #fca5a5; font-size: 13px; margin-bottom: 10px; background: rgba(127,29,29,0.35); padding: 9px 12px; border-radius: 8px; }
     .auth-success { color: #86efac; font-size: 13px; margin-bottom: 10px; background: rgba(20,83,45,0.4); padding: 10px 12px; border-radius: 8px; line-height: 1.5; }
-
-    /* ⚙️ 계정 관리 */
-    .account-panel { background: #0f172a; border: 1px solid #475569; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
-    .account-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-    .account-row input { flex: 1; min-width: 170px; padding: 9px 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 13px; }
-    .danger-zone { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #334155; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
-    .btn-warn { background: #b45309; color: #fef3c7; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
-    .btn-danger-solid { background: #dc2626; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
 
     /* 🤖 AI 브리핑 & 채팅 */
     .ai-box { background: linear-gradient(135deg, #1e1b4b, #312e81); border: 1px solid #6366f1; padding: 15px; border-radius: 12px; margin-bottom: 18px; }
@@ -566,61 +573,10 @@
 
       return (
         <div className="container">
-          {/* 🌤️ 대형 날씨 & 환율 히어로 카드 */}
-          <div className="info-banner">
-            <div className="weather-main">
-              <span className="weather-loc">📍 {info.location || "영종도"}</span>
-              <span className="weather-temp">{info.weather} {info.temp}°C</span>
-            </div>
-            <div className="usd-box">💵 1달러 {info.usdToKrw}원</div>
-          </div>
-
-          {/* 🌊 PC & 모바일 모두 좌(오늘) · 우(내일) 가로 2열로 자동 정렬되는 물때표 */}
-          {tideDays.length > 0 && (
-            <div className="tide-card">
-              <div className="tide-top">
-                <span className="tide-title">🌊 영종도 물때표 (오늘 · 내일)</span>
-                <span className="tide-flow">{info.tide.currentFlow}</span>
-              </div>
-
-              <div className="tide-days-row">
-                {tideDays.map((day, dIdx) => (
-                  <div key={day.date} className="tide-day-block">
-                    <div className="tide-day-header">
-                      <div className="tide-date-title">
-                        <span className={`day-pill ${dIdx === 0 ? "today" : "tomorrow"}`}>
-                          {day.dayLabel}
-                        </span>
-                        <span>{day.displayDate}</span>
-                      </div>
-                      <span className="tide-mul">{day.mul}</span>
-                    </div>
-
-                    <div className="tide-list">
-                      {day.events.map((ev, idx) => {
-                        const isHigh = ev.type === "만조";
-                        return (
-                          <div key={idx} className={`tide-item ${isHigh ? "high" : "low"}`}>
-                            <div>
-                              <span className={`tide-type-label ${isHigh ? "tide-high" : "tide-low"}`}>
-                                {isHigh ? "🔴 만조" : "🔵 간조"}
-                              </span>
-                              <span className="tide-time">{ev.time}</span>
-                            </div>
-                            <span className="tide-level">{ev.level}cm</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
+          {/* 👑 1. 맨 위 상단: 제목 & 계정 바 */}
           <div className="top-row">
             <h1>
-              🩷 우리가족 스마트 대시보드 🩷<span className="react-tag">⚛️ SaaS</span>
+              🩷 우리가족 스마트 대시보드 🩷 <span className="react-tag">⚛️ SaaS</span>
             </h1>
             {token && (
               <div className="user-bar">
@@ -633,7 +589,34 @@
             )}
           </div>
 
-          {!token ? (
+          {/* ⚙️ 계정/삭제 버튼 클릭 시 바로 아래에 펼쳐지는 관리 패널 */}
+          {token && accountOpen && (
+            <div className="account-panel">
+              <strong>⚙️ 내 계정 및 데이터 관리</strong>
+              <form className="account-row" onSubmit={handleSaveRecoveryCode}>
+                <input
+                  type="text"
+                  placeholder="새 본인확인 복구 코드 등록/변경 (2자 이상)"
+                  value={newRecoveryCode}
+                  onChange={(e) => setNewRecoveryCode(e.target.value)}
+                  required
+                />
+                <button type="submit" className="small-btn">복구 코드 저장</button>
+              </form>
+
+              <div className="danger-zone">
+                <button type="button" className="btn-warn" onClick={handleClearMyTodos}>
+                  🧹 내 할 일 데이터 전체 삭제
+                </button>
+                <button type="button" className="btn-danger-solid" onClick={handleDeleteMyAccount}>
+                  🗑️ 회원탈퇴 (계정+데이터 영구 삭제)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 🔐 로그인 전이면 제목 바로 아래에 로그인/회원가입 카드를 먼저 표시 */}
+          {!token && (
             <div className="auth-card">
               <div className="auth-tabs">
                 <button
@@ -797,37 +780,63 @@
                 </div>
               )}
             </div>
-          ) : (
-            <>
-              <p className="subtitle">
-                남은 할 일: <strong>{remainingCount}개</strong> / 전체 {todos.length}개 (D-Day 임박순 자동 정렬)
-              </p>
+          )}
 
-              {accountOpen && (
-                <div className="account-panel">
-                  <strong>⚙️ 내 계정 및 데이터 관리</strong>
-                  <form className="account-row" onSubmit={handleSaveRecoveryCode}>
-                    <input
-                      type="text"
-                      placeholder="새 본인확인 복구 코드 등록/변경 (2자 이상)"
-                      value={newRecoveryCode}
-                      onChange={(e) => setNewRecoveryCode(e.target.value)}
-                      required
-                    />
-                    <button type="submit" className="small-btn">복구 코드 저장</button>
-                  </form>
+          {/* 🌤️ 2. 영종도 날씨 & 환율 히어로 카드 */}
+          <div className="info-banner">
+            <div className="weather-main">
+              <span className="weather-loc">📍 {info.location || "영종도"}</span>
+              <span className="weather-temp">{info.weather} {info.temp}°C</span>
+            </div>
+            <div className="usd-box">💵 1달러 {info.usdToKrw}원</div>
+          </div>
 
-                  <div className="danger-zone">
-                    <button type="button" className="btn-warn" onClick={handleClearMyTodos}>
-                      🧹 내 할 일 데이터 전체 삭제
-                    </button>
-                    <button type="button" className="btn-danger-solid" onClick={handleDeleteMyAccount}>
-                      🗑️ 회원탈퇴 (계정+데이터 영구 삭제)
-                    </button>
+          {/* 🌊 3. 오늘 · 내일 가로 2열 영종도 물때표 */}
+          {tideDays.length > 0 && (
+            <div className="tide-card">
+              <div className="tide-top">
+                <span className="tide-title">🌊 영종도 물때표 (오늘 · 내일)</span>
+                <span className="tide-flow">{info.tide.currentFlow}</span>
+              </div>
+
+              <div className="tide-days-row">
+                {tideDays.map((day, dIdx) => (
+                  <div key={day.date} className="tide-day-block">
+                    <div className="tide-day-header">
+                      <div className="tide-date-title">
+                        <span className={`day-pill ${dIdx === 0 ? "today" : "tomorrow"}`}>
+                          {day.dayLabel}
+                        </span>
+                        <span>{day.displayDate}</span>
+                      </div>
+                      <span className="tide-mul">{day.mul}</span>
+                    </div>
+
+                    <div className="tide-list">
+                      {day.events.map((ev, idx) => {
+                        const isHigh = ev.type === "만조";
+                        return (
+                          <div key={idx} className={`tide-item ${isHigh ? "high" : "low"}`}>
+                            <div>
+                              <span className={`tide-type-label ${isHigh ? "tide-high" : "tide-low"}`}>
+                                {isHigh ? "🔴 만조" : "🔵 간조"}
+                              </span>
+                              <span className="tide-time">{ev.time}</span>
+                            </div>
+                            <span className="tide-level">{ev.level}cm</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
+            </div>
+          )}
 
+          {/* 📝 4. 로그인 후 AI 비서 & 할 일 관리 영역 */}
+          {token && (
+            <>
               <div className="ai-box">
                 <div className="ai-header">
                   <span>🤖 <strong>Gemini AI 비서</strong></span>
@@ -869,6 +878,10 @@
                   </div>
                 )}
               </div>
+
+              <p className="subtitle">
+                남은 할 일: <strong>{remainingCount}개</strong> / 전체 {todos.length}개 (D-Day 임박순 자동 정렬)
+              </p>
 
               <form className="add-form" onSubmit={handleAdd}>
                 <select value={category} onChange={(e) => setCategory(e.target.value)}>
