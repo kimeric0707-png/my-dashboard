@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>풀옵션 모던 대시보드</title>
+  <style>
+    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 40px 16px; }
+    .container { max-width: 580px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .info-banner { background: #334155; color: #38bdf8; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    h1 { margin: 0; font-size: 22px; }
+    .pin-box { width: 95px; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fbbf24; font-weight: bold; text-align: center; }
+    .subtitle { color: #94a3b8; margin-bottom: 20px; font-size: 14px; }
+    .add-form { display: flex; gap: 8px; margin-bottom: 24px; }
+    .add-form select { padding: 12px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 14px; }
+    .add-form input { flex: 1; padding: 12px; border: 1px solid #475569; background: #0f172a; color: white; border-radius: 8px; font-size: 15px; }
+    .add-form button { background: #3b82f6; color: white; border: none; padding: 12px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    .todo-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px; border-bottom: 1px solid #334155; gap: 10px; }
+    .badge { background: #334155; color: #cbd5e1; font-size: 12px; padding: 3px 8px; border-radius: 6px; margin-right: 6px; }
+    .done { text-decoration: line-through; color: #64748b; }
+    .btn-group { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-edit { background: #0284c7; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+    .btn-toggle { background: #475569; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+    .btn-delete { background: #7f1d1d; color: #fca5a5; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="info-banner" id="infoBanner">
+      <span>⏳ 실시간 서울 날씨 & 환율 불러오는 중...</span>
+    </div>
+
+    <div class="top-row">
+      <h1>🚀 나만의 풀옵션 대시보드</h1>
+      <input type="password" id="pinInput" class="pin-box" placeholder="🔒 암호 입력" />
+    </div>
+    <p class="subtitle" id="countText">할 일 불러오는 중...</p>
+
+    <form class="add-form" id="todoForm">
+      <select id="categorySelect">
+        <option value="📌 일반">📌 일반</option>
+        <option value="🍲 맛집">🍲 맛집</option>
+        <option value="💻 공부">💻 공부</option>
+        <option value="🏃 운동">🏃 운동</option>
+      </select>
+      <input type="text" id="todoInput" placeholder="할 일을 입력하세요" required />
+      <button type="submit">추가</button>
+    </form>
+
+    <ul id="todoList"></ul>
+  </div>
+
+  <script>
+    let currentTodos = []; // 수정할 때 기존 제목을 찾기 위해 저장해 두는 배열
+    const pinInput = document.getElementById("pinInput");
+    pinInput.value = localStorage.getItem("savedPin") || "";
+    pinInput.addEventListener("input", () => localStorage.setItem("savedPin", pinInput.value));
+
+    const loadInfo = async () => {
+      const res = await fetch("/api/info");
+      const info = await res.json();
+      document.getElementById("infoBanner").innerHTML = `
+        <span>${info.weather} 서울 ${info.temp}°C</span>
+        <span>💵 1달러: ${info.usdToKrw}원</span>
+      `;
+    };
+
+    const loadTodos = async () => {
+      const res = await fetch("/api/todos");
+      currentTodos = await res.json();
+
+      const remaining = currentTodos.filter((t) => !t.done).length;
+      document.getElementById("countText").innerHTML =
+        `남은 할 일: <strong>${remaining}개</strong> / 전체 ${currentTodos.length}개`;
+
+      document.getElementById("todoList").innerHTML = currentTodos
+        .map(
+          (todo) => `
+          <li class="todo-item">
+            <span class="${todo.done ? "done" : ""}">
+              ${todo.done ? "✅" : "⬜"}
+              <span class="badge">${todo.category || "📌 일반"}</span>
+              ${todo.title}
+            </span>
+            <div class="btn-group">
+              <button class="btn-edit" onclick="editTodo(${todo.id})">수정</button>
+              <button class="btn-toggle" onclick="toggleTodo(${todo.id})">${todo.done ? "취소" : "완료"}</button>
+              <button class="btn-delete" onclick="deleteTodo(${todo.id})">삭제</button>
+            </div>
+          </li>
+        `
+        )
+        .join("");
+    };
+
+    const requestWithPin = async (url, options = {}) => {
+      const res = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", "x-pin": pinInput.value }
+      });
+      if (res.status === 401) {
+        alert("🚨 비밀번호가 틀렸습니다! 오른쪽 위 암호칸(기본 1234)을 확인하세요.");
+        pinInput.focus();
+        return false;
+      }
+      return true;
+    };
+
+    document.getElementById("todoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("todoInput");
+      const category = document.getElementById("categorySelect").value;
+      const ok = await requestWithPin("/api/todos", {
+        method: "POST",
+        body: JSON.stringify({ title: input.value, category })
+      });
+      if (ok) {
+        input.value = "";
+        loadTodos();
+      }
+    });
+
+    // [신규 기능!] 할 일 제목 수정하기
+    const editTodo = async (id) => {
+      const target = currentTodos.find((t) => t.id === id);
+      const newTitle = prompt("✏️ 수정할 내용을 입력하세요:", target ? target.title : "");
+      if (!newTitle || !newTitle.trim()) return; // 취소 누르거나 빈칸이면 중단
+
+      if (await requestWithPin(`/api/todos/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: newTitle.trim() })
+      })) {
+        loadTodos();
+      }
+    };
+
+    const toggleTodo = async (id) => {
+      if (await requestWithPin(`/api/todos/${id}`, { method: "PATCH" })) loadTodos();
+    };
+
+    const deleteTodo = async (id) => {
+      if (await requestWithPin(`/api/todos/${id}`, { method: "DELETE" })) loadTodos();
+    };
+
+    loadInfo();
+    loadTodos();
+  </script>
+</body>
+</html>
