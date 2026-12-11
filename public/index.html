@@ -9,44 +9,44 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
     * { box-sizing: border-box; }
-    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 30px 14px; }
-    .container { max-width: 700px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 20px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
+    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 24px 12px; }
+    .container { max-width: 740px; margin: 0 auto; background: #1e293b; padding: 26px; border-radius: 20px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
 
     /* 🌤️ 대형 상단 영종도 날씨 & 환율 히어로 배너 */
     .info-banner {
       background: linear-gradient(135deg, #1e3a5f, #334155);
       border: 1px solid #38bdf8;
       color: #f0f9ff;
-      padding: 20px 24px;
+      padding: 18px 22px;
       border-radius: 16px;
       margin-bottom: 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       box-shadow: 0 6px 18px rgba(2, 132, 199, 0.2);
     }
     .weather-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
     .weather-loc { font-size: 18px; color: #7dd3fc; font-weight: bold; }
-    .weather-temp { font-size: 26px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
+    .weather-temp { font-size: 25px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
     .usd-box {
       background: rgba(15, 23, 42, 0.55);
       border: 1px solid #475569;
-      padding: 10px 16px;
+      padding: 9px 14px;
       border-radius: 12px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: bold;
       color: #fde047;
     }
 
-    /* 🌊 오늘 + 내일 2일치 영종도 물때표 대형 위젯 카드 */
+    /* 🌊 오늘 + 내일 가로(좌우 2열) 영종도 물때표 위젯 */
     .tide-card {
       background: linear-gradient(135deg, #0c4a6e, #172554);
       border: 1.5px solid #0ea5e9;
       border-radius: 16px;
-      padding: 20px 22px;
-      margin-bottom: 24px;
+      padding: 18px 20px;
+      margin-bottom: 22px;
       box-shadow: 0 8px 22px rgba(14, 165, 233, 0.18);
     }
     .tide-top {
@@ -54,53 +54,59 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 11px;
       border-bottom: 1px solid rgba(125, 211, 252, 0.25);
     }
-    .tide-title { font-size: 20px; font-weight: 800; color: #f0f9ff; }
+    .tide-title { font-size: 19px; font-weight: 800; color: #f0f9ff; }
     .tide-flow {
       background: rgba(15, 23, 42, 0.65);
       color: #7dd3fc;
       font-weight: bold;
-      font-size: 14.5px;
-      padding: 7px 14px;
+      font-size: 13.5px;
+      padding: 6px 12px;
       border-radius: 10px;
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
-    /* 날짜별 섹션 (오늘 / 내일) */
-    .tide-day-block {
-      background: rgba(15, 23, 42, 0.4);
-      border: 1px solid rgba(125, 211, 252, 0.22);
-      border-radius: 14px;
-      padding: 15px 16px;
+    /* 핵심! PC와 모바일 모두 오늘·내일 두 날짜를 가로(2열)로 나란히 배치 */
+    .tide-days-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
     }
-    .tide-day-block + .tide-day-block {
-      margin-top: 14px;
+    .tide-day-block {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(125, 211, 252, 0.24);
+      border-radius: 14px;
+      padding: 13px 14px;
+      min-width: 0;
     }
     .tide-day-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
+      gap: 6px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.25);
     }
     .tide-date-title {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 17px;
+      gap: 6px;
+      font-size: 15.5px;
       font-weight: 800;
       color: #ffffff;
     }
     .day-pill {
-      padding: 3px 10px;
+      padding: 2px 8px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
+      flex-shrink: 0;
     }
     .day-pill.today { background: #38bdf8; color: #0f172a; }
     .day-pill.tomorrow { background: #6366f1; color: #ffffff; }
@@ -108,42 +114,66 @@
     .tide-mul {
       background: #0284c7;
       color: #ffffff;
-      padding: 4px 12px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-weight: 800;
-      font-size: 13.5px;
+      font-size: 12px;
       border: 1px solid #7dd3fc;
     }
-    .tide-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-    @media (max-width: 480px) {
-      .tide-grid { grid-template-columns: 1fr; }
+    .tide-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
     .tide-item {
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.8);
       border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 13px 15px;
+      border-radius: 10px;
+      padding: 10px 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
     }
     .tide-item.high { border-left: 4px solid #fb7185; }
     .tide-item.low { border-left: 4px solid #22d3ee; }
-    .tide-type-label { font-size: 14.5px; font-weight: bold; display: block; margin-bottom: 3px; }
+    .tide-type-label { font-size: 12.5px; font-weight: bold; display: block; margin-bottom: 2px; }
     .tide-high { color: #fda4af; }
     .tide-low { color: #67e8f9; }
-    .tide-time { font-size: 21px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; }
+    .tide-time { font-size: 19px; font-weight: 800; color: #ffffff; letter-spacing: 0.3px; }
     .tide-level {
       background: #1e293b;
       color: #cbd5e1;
-      font-size: 13.5px;
+      font-size: 12px;
       font-weight: bold;
-      padding: 6px 10px;
-      border-radius: 8px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+
+    /* 📱 모바일 화면에서도 두 날짜가 찌그러지지 않고 가로 2열로 한눈에 보이도록 자동 최적화 */
+    @media (max-width: 560px) {
+      .container { padding: 16px 12px; }
+      .info-banner { padding: 14px 16px; }
+      .weather-temp { font-size: 21px; }
+      .usd-box { font-size: 13.5px; padding: 7px 11px; }
+
+      .tide-card { padding: 13px 10px; }
+      .tide-title { font-size: 16.5px; }
+      .tide-flow { font-size: 12px; padding: 5px 9px; width: 100%; text-align: center; }
+
+      .tide-days-row { gap: 7px; }
+      .tide-day-block { padding: 10px 8px; border-radius: 11px; }
+      .tide-day-header { flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
+      .tide-date-title { font-size: 13px; gap: 4px; }
+      .day-pill { font-size: 11px; padding: 2px 6px; }
+      .tide-mul { font-size: 11px; padding: 2px 7px; }
+
+      .tide-list { gap: 6px; }
+      .tide-item { padding: 7px 8px; border-radius: 8px; }
+      .tide-type-label { font-size: 11px; }
+      .tide-time { font-size: 15.5px; }
+      .tide-level { font-size: 10.5px; padding: 3px 5px; }
     }
 
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
@@ -545,7 +575,7 @@
             <div className="usd-box">💵 1달러 {info.usdToKrw}원</div>
           </div>
 
-          {/* 🌊 오늘 + 내일 날짜·요일 포함 영종도 물때표 대형 위젯 */}
+          {/* 🌊 PC & 모바일 모두 좌(오늘) · 우(내일) 가로 2열로 자동 정렬되는 물때표 */}
           {tideDays.length > 0 && (
             <div className="tide-card">
               <div className="tide-top">
@@ -553,36 +583,38 @@
                 <span className="tide-flow">{info.tide.currentFlow}</span>
               </div>
 
-              {tideDays.map((day, dIdx) => (
-                <div key={day.date} className="tide-day-block">
-                  <div className="tide-day-header">
-                    <div className="tide-date-title">
-                      <span className={`day-pill ${dIdx === 0 ? "today" : "tomorrow"}`}>
-                        {day.dayLabel}
-                      </span>
-                      <span>📅 {day.displayDate}</span>
+              <div className="tide-days-row">
+                {tideDays.map((day, dIdx) => (
+                  <div key={day.date} className="tide-day-block">
+                    <div className="tide-day-header">
+                      <div className="tide-date-title">
+                        <span className={`day-pill ${dIdx === 0 ? "today" : "tomorrow"}`}>
+                          {day.dayLabel}
+                        </span>
+                        <span>{day.displayDate}</span>
+                      </div>
+                      <span className="tide-mul">{day.mul}</span>
                     </div>
-                    <span className="tide-mul">{day.mul}</span>
-                  </div>
 
-                  <div className="tide-grid">
-                    {day.events.map((ev, idx) => {
-                      const isHigh = ev.type === "만조";
-                      return (
-                        <div key={idx} className={`tide-item ${isHigh ? "high" : "low"}`}>
-                          <div>
-                            <span className={`tide-type-label ${isHigh ? "tide-high" : "tide-low"}`}>
-                              {isHigh ? "🔴 만조 (물이 꽉 참)" : "🔵 간조 (갯벌 열림)"}
-                            </span>
-                            <span className="tide-time">{ev.time}</span>
+                    <div className="tide-list">
+                      {day.events.map((ev, idx) => {
+                        const isHigh = ev.type === "만조";
+                        return (
+                          <div key={idx} className={`tide-item ${isHigh ? "high" : "low"}`}>
+                            <div>
+                              <span className={`tide-type-label ${isHigh ? "tide-high" : "tide-low"}`}>
+                                {isHigh ? "🔴 만조" : "🔵 간조"}
+                              </span>
+                              <span className="tide-time">{ev.time}</span>
+                            </div>
+                            <span className="tide-level">{ev.level}cm</span>
                           </div>
-                          <span className="tide-level">수위 {ev.level}cm</span>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
