@@ -1,37 +1,233 @@
 try {
   process.loadEnvFile();
-} catch (e) {
-  // Render 클라우드에서는 Environment 설정값을 자동 사용
-}
+} catch (e) {}
 
 const express = require("express");
+const crypto = require("crypto");
 const db = require("./db");
 
 const app = express();
 app.use(express.json());
 app.use(express.static("public"));
 
-const SECRET_PIN = (process.env.ADMIN_PIN || "1234").trim();
+const MASTER_PIN = (process.env.ADMIN_PIN || "1234").trim();
+const TOKEN_SECRET = (process.env.TOKEN_SECRET || MASTER_PIN || "my-dashboard-secret-key").trim();
 
-// 📍 날씨 기준 지역 설정: 인천 영종도 (운서·영종하늘도시 중심 좌표)
 const LOCATION = {
   name: "영종도",
   lat: 37.4922,
   lon: 126.4945
 };
 
-const checkPin = (req, res, next) => {
-  if (req.headers["x-pin"] !== SECRET_PIN) {
-    return res.status(401).json({ error: "비밀번호가 틀렸습니다!" });
+// 🔐 암호화(해싱) & 검증 함수 (비밀번호와 복구 코드 모두 암호화하여 안전하게 저장)
+const hashSecret = (plain) => {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(plain, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+};
+
+const verifySecret = (plain, stored) => {
+  if (!plain || !stored || !stored.includes(":")) return false;
+  const [salt, originalHash] = stored.split(":");
+  if (!salt || !originalHash) return false;
+  const hash = crypto.scryptSync(plain, salt, 64).toString("hex");
+  return crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(originalHash, "hex"));
+};
+
+// 본인 복구 코드 또는 서버 마스터 PIN(ADMIN_PIN) 일치 여부 확인
+const isRecoveryAuthorized = (inputCode, userRecoveryHash) => {
+  const clean = (inputCode || "").trim();
+  if (!clean) return false;
+  if (clean === MASTER_PIN) return true;
+  return verifySecret(clean, userRecoveryHash);
+};
+
+// 🎫 토큰 발급 & 검증
+const createToken = (userId, username) => {
+  const payload = Buffer.from(
+    JSON.stringify({ userId, username, exp: Date.now() + 1000 * 60 * 60 * 24 * 14 })
+  ).toString("base64url");
+  const sig = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+};
+
+const verifyToken = (token) => {
+  if (!token || !token.includes(".")) return null;
+  const [payload, sig] = token.split(".");
+  const expectedSig = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  if (sig !== expectedSig) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
+    if (data.exp < Date.now()) return null;
+    return data;
+  } catch (e) {
+    return null;
   }
+};
+
+const requireAuth = (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  const user = verifyToken(token);
+  if (!user) {
+    return res.status(401).json({ error: "로그인이 필요하거나 세션이 만료되었습니다." });
+  }
+  req.user = user;
   next();
 };
 
+// 👤 1. 회원가입 (아이디 + 비밀번호 + 본인확인용 복구 코드)
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const username = (req.body.username || "").trim();
+    const password = req.body.password || "";
+    const recoveryCode = (req.body.recoveryCode || "").trim();
+
+    if (username.length < 2 || password.length < 4) {
+      return res.status(400).json({ error: "아이디는 2자 이상, 비밀번호는 4자 이상 입력해 주세요." });
+    }
+    if (recoveryCode.length < 2) {
+      return res.status(400).json({ error: "아이디/비밀번호 찾기용 복구 코드(2자 이상)를 입력해 주세요." });
+    }
+
+    const existing = await db.findUserByUsername(username);
+    if (existing) {
+      return res.status(409).json({ error: "이미 사용 중인 아이디입니다." });
+    }
+
+    const passwordHash = hashSecret(password);
+    const recoveryHash = hashSecret(recoveryCode);
+    const userId = await db.createUser(username, passwordHash, recoveryHash);
+    const token = createToken(userId, username);
+
+    res.json({ token, username });
+  } catch (e) {
+    console.error("회원가입 오류:", e.message);
+    res.status(500).json({ error: "회원가입 처리 중 오류가 발생했습니다." });
+  }
+});
+
+// 🔑 2. 로그인
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const username = (req.body.username || "").trim();
+    const password = req.body.password || "";
+
+    const user = await db.findUserByUsername(username);
+    if (!user || !verifySecret(password, user.password_hash)) {
+      return res.status(401).json({ error: "아이디 또는 비밀번호가 일치하지 않습니다." });
+    }
+
+    const token = createToken(Number(user.id), user.username);
+    res.json({ token, username: user.username });
+  } catch (e) {
+    res.status(500).json({ error: "로그인 처리 중 오류가 발생했습니다." });
+  }
+});
+
+// 🔍 3. 아이디 찾기 (내가 설정한 복구 코드와 일치하는 아이디 조회)
+app.post("/api/auth/find-id", async (req, res) => {
+  try {
+    const recoveryCode = (req.body.recoveryCode || "").trim();
+    if (!recoveryCode) {
+      return res.status(400).json({ error: "가입 시 입력한 복구 코드를 입력해 주세요." });
+    }
+
+    const allUsers = await db.getAllUsers();
+    let matchedUsernames = [];
+
+    if (recoveryCode === MASTER_PIN) {
+      matchedUsernames = allUsers.map((u) => u.username);
+    } else {
+      matchedUsernames = allUsers
+        .filter((u) => verifySecret(recoveryCode, u.recovery_hash))
+        .map((u) => u.username);
+    }
+
+    if (matchedUsernames.length === 0) {
+      return res.status(404).json({ error: "일치하는 계정을 찾을 수 없습니다. 복구 코드를 확인해 주세요." });
+    }
+
+    res.json({ usernames: matchedUsernames });
+  } catch (e) {
+    res.status(500).json({ error: "아이디 조회 중 오류가 발생했습니다." });
+  }
+});
+
+// 🔄 4. 비밀번호 재설정 (아이디 + 복구 코드로 새 비밀번호 설정)
+app.post("/api/auth/reset-password", async (req, res) => {
+  try {
+    const username = (req.body.username || "").trim();
+    const recoveryCode = (req.body.recoveryCode || "").trim();
+    const newPassword = req.body.newPassword || "";
+
+    if (!username || !recoveryCode || newPassword.length < 4) {
+      return res.status(400).json({ error: "아이디, 복구 코드, 새 비밀번호(4자 이상)를 모두 입력해 주세요." });
+    }
+
+    const user = await db.findUserByUsername(username);
+    if (!user || !isRecoveryAuthorized(recoveryCode, user.recovery_hash)) {
+      return res.status(401).json({ error: "아이디 또는 복구 코드가 일치하지 않습니다." });
+    }
+
+    await db.updatePassword(Number(user.id), hashSecret(newPassword));
+    res.json({ ok: true, message: "비밀번호가 성공적으로 변경되었습니다! 새 비밀번호로 로그인하세요." });
+  } catch (e) {
+    res.status(500).json({ error: "비밀번호 재설정 중 오류가 발생했습니다." });
+  }
+});
+
+// 🗑️ 5. 로그인 전 계정 및 데이터 영구 삭제 (아이디 + 비밀번호 또는 복구 코드 확인)
+app.post("/api/auth/delete-account-public", async (req, res) => {
+  try {
+    const username = (req.body.username || "").trim();
+    const secret = (req.body.secret || "").trim();
+
+    const user = await db.findUserByUsername(username);
+    if (!user) {
+      return res.status(404).json({ error: "존재하지 않는 아이디입니다." });
+    }
+
+    const validPw = verifySecret(secret, user.password_hash);
+    const validRecovery = isRecoveryAuthorized(secret, user.recovery_hash);
+
+    if (!validPw && !validRecovery) {
+      return res.status(401).json({ error: "비밀번호 또는 복구 코드가 일치하지 않습니다." });
+    }
+
+    await db.deleteUserAndData(Number(user.id));
+    res.json({ ok: true, message: `'${username}' 계정과 모든 할 일 데이터가 영구 삭제되었습니다.` });
+  } catch (e) {
+    res.status(500).json({ error: "계정 삭제 중 오류가 발생했습니다." });
+  }
+});
+
+// ⚙️ 6. 로그인 상태 계정 관리 API (복구 코드 변경 / 할 일 전체 삭제 / 내 계정 영구 삭제)
+app.patch("/api/account/recovery-code", requireAuth, async (req, res) => {
+  const newCode = (req.body.recoveryCode || "").trim();
+  if (newCode.length < 2) {
+    return res.status(400).json({ error: "새 복구 코드는 2자 이상 입력해 주세요." });
+  }
+  await db.updateRecoveryHash(req.user.userId, hashSecret(newCode));
+  res.json({ ok: true, message: "복구 코드가 안전하게 저장되었습니다!" });
+});
+
+app.delete("/api/account/todos", requireAuth, async (req, res) => {
+  await db.deleteAllTodosByUser(req.user.userId);
+  res.json({ ok: true });
+});
+
+app.delete("/api/account", requireAuth, async (req, res) => {
+  await db.deleteUserAndData(req.user.userId);
+  res.json({ ok: true });
+});
+
+// 🌤️ 날씨 & 환율 API
 const getWeatherText = (code) => {
   if (code === 0) return "☀️ 맑음";
   if (code <= 3) return "⛅ 구름조금";
   if (code <= 48) return "🌫️ 안개";
-  if (code <= 67 || (code >= 80 && code >= 82)) return "🌧️ 비";
+  if (code <= 67 || (code >= 80 && code <= 82)) return "🌧️ 비";
   if (code <= 77 || code >= 85) return "❄️ 눈";
   return "🌤️ 보통";
 };
@@ -53,7 +249,7 @@ const fetchLocalWeather = async () => {
     const res = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&current=temperature_2m,weather_code`,
       {
-        headers: { "User-Agent": "MyDashboardApp/1.0" },
+        headers: { "User-Agent": "MyDashboardApp/2.1" },
         signal: AbortSignal.timeout(4000)
       }
     );
@@ -70,7 +266,7 @@ const fetchLocalWeather = async () => {
     const res = await fetch(
       `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LOCATION.lat}&lon=${LOCATION.lon}`,
       {
-        headers: { "User-Agent": "MyDashboardApp/1.0 (github.com/kimeric0707-png)" },
+        headers: { "User-Agent": "MyDashboardApp/2.1 (github.com/kimeric0707-png)" },
         signal: AbortSignal.timeout(5000)
       }
     );
@@ -93,10 +289,7 @@ const fetchLocalWeather = async () => {
 };
 
 app.get("/api/info", async (req, res) => {
-  const [usdToKrw, weatherInfo] = await Promise.all([
-    fetchUsdRate(),
-    fetchLocalWeather()
-  ]);
+  const [usdToKrw, weatherInfo] = await Promise.all([fetchUsdRate(), fetchLocalWeather()]);
   res.json({
     location: LOCATION.name,
     usdToKrw,
@@ -105,35 +298,36 @@ app.get("/api/info", async (req, res) => {
   });
 });
 
-app.get("/api/todos", async (req, res) => {
+// 📝 할 일 CRUD API
+app.get("/api/todos", requireAuth, async (req, res) => {
   try {
-    res.json(await db.getTodos());
+    res.json(await db.getTodosByUser(req.user.userId));
   } catch (e) {
-    console.error("DB 조회 오류:", e.message);
     res.status(500).json([]);
   }
 });
 
-app.post("/api/todos", checkPin, async (req, res) => {
-  await db.addTodo(req.body.title, req.body.category);
+app.post("/api/todos", requireAuth, async (req, res) => {
+  await db.addTodo(req.user.userId, req.body.title, req.body.category, req.body.dueDate);
   res.json({ ok: true });
 });
 
-app.patch("/api/todos/:id", checkPin, async (req, res) => {
+app.patch("/api/todos/:id", requireAuth, async (req, res) => {
   const id = Number(req.params.id);
-  if (req.body && req.body.title) {
-    await db.updateTodoTitle(id, req.body.title);
+  if (req.body && typeof req.body.title === "string") {
+    await db.updateTodo(req.user.userId, id, req.body.title, req.body.dueDate);
   } else {
-    await db.toggleTodo(id);
+    await db.toggleTodo(req.user.userId, id);
   }
   res.json({ ok: true });
 });
 
-app.delete("/api/todos/:id", checkPin, async (req, res) => {
-  await db.deleteTodo(Number(req.params.id));
+app.delete("/api/todos/:id", requireAuth, async (req, res) => {
+  await db.deleteTodo(req.user.userId, Number(req.params.id));
   res.json({ ok: true });
 });
 
+// 🤖 Gemini AI 호출
 const getCleanApiKey = () => {
   return (process.env.GEMINI_API_KEY || "")
     .trim()
@@ -142,91 +336,111 @@ const getCleanApiKey = () => {
     .trim();
 };
 
-app.get("/api/ai-status", (req, res) => {
+const callGemini = async (contents, systemText = "") => {
   const apiKey = getCleanApiKey();
-  res.json({
-    ready: Boolean(apiKey),
-    keyPrefix: apiKey ? apiKey.slice(0, 6) + "..." : "없음",
-    message: apiKey
-      ? "✅ Gemini AI 비서 열쇠가 정상 등록되었습니다!"
-      : "⚠️ 아직 GEMINI_API_KEY가 없습니다. (.env 또는 Render Environment 확인)"
-  });
-});
+  if (!apiKey) throw new Error("서버에 GEMINI_API_KEY가 설정되지 않았습니다!");
 
-// 🤖 [AI 일정 브리핑 — 영종도 실시간 날씨 기준!]
-app.post("/api/ai-briefing", checkPin, async (req, res) => {
-  const apiKey = getCleanApiKey();
-  if (!apiKey) {
-    return res.status(500).json({
-      error: "서버에 GEMINI_API_KEY가 설정되지 않았습니다!"
-    });
+  const models = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
+  let lastError = "AI 응답 오류";
+
+  for (const model of models) {
+    const payload = { contents };
+    if (systemText) {
+      payload.systemInstruction = { parts: [{ text: systemText }] };
+    }
+
+    const aiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000)
+      }
+    );
+
+    const aiData = await aiRes.json();
+    if (!aiRes.ok) {
+      lastError = `[${model}] ` + (aiData?.error?.message || `HTTP ${aiRes.status}`);
+      continue;
+    }
+
+    const parts = aiData?.candidates?.[0]?.content?.parts || [];
+    const reply = parts
+      .filter((p) => !p.thought && p.text)
+      .map((p) => p.text)
+      .join("\n")
+      .trim();
+
+    if (reply) return reply;
   }
+  throw new Error(lastError);
+};
 
+app.post("/api/ai-briefing", requireAuth, async (req, res) => {
   try {
-    const todos = await db.getTodos();
+    const todos = await db.getTodosByUser(req.user.userId);
     const weather = req.body?.weather || "맑음";
     const temp = req.body?.temp ?? "-";
 
     const remaining = todos
       .filter((t) => !t.done)
-      .map((t) => `[${t.category || "일반"}] ${t.title}`);
+      .map((t) => {
+        const due = t.due_date ? ` (마감: ${t.due_date})` : "";
+        return `[${t.category || "일반"}] ${t.title}${due}`;
+      });
 
-    const todoListText =
-      remaining.length > 0 ? remaining.join(", ") : "남은 할 일 없음 (모두 완료!)";
+    const todoListText = remaining.length > 0 ? remaining.join(", ") : "남은 할 일 없음 (모두 완료!)";
 
-    const prompt = `당신은 다정하고 센스 있는 개인 일정 관리 AI 비서입니다.
+    const prompt = `사용자 이름: ${req.user.username}
 현재 인천 ${LOCATION.name} 날씨: ${weather} (${temp}°C)
-사용자의 남은 할 일 목록: ${todoListText}
+남은 할 일 목록: ${todoListText}
 
-오늘 ${LOCATION.name} 날씨와 기온(바닷바람 등 체감 느낌)을 가볍게 언급하면서, 남은 할 일 중 무엇부터 어떤 순서로 하면 좋을지 3~4문장 이내로 짧고 기분 좋게 한국어로 브리핑해 주세요. 이모지도 적절히 섞어주세요.`;
+사용자 이름을 다정하게 부르며 ${LOCATION.name} 날씨를 가볍게 언급하고, 마감일(D-Day)이 임박한 일정을 고려해 어떤 순서로 처리하면 좋을지 3~4문장으로 짧고 기분 좋게 브리핑해 주세요.`;
 
-    const models = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
-    let lastError = "알 수 없는 오류";
+    const briefing = await callGemini([{ role: "user", parts: [{ text: prompt }] }]);
+    res.json({ briefing });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
 
-    for (const model of models) {
-      const aiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }]
-          }),
-          signal: AbortSignal.timeout(15000)
-        }
-      );
+app.post("/api/ai-chat", requireAuth, async (req, res) => {
+  try {
+    const history = Array.isArray(req.body?.messages) ? req.body.messages : [];
+    const weather = req.body?.weather || "맑음";
+    const temp = req.body?.temp ?? "-";
 
-      const aiData = await aiRes.json();
+    const todos = await db.getTodosByUser(req.user.userId);
+    const todoSummary = todos
+      .map((t) => `${t.done ? "[완료]" : "[진행중]"} ${t.title}${t.due_date ? ` (목표일:${t.due_date})` : ""}`)
+      .join("; ") || "등록된 할 일 없음";
 
-      if (!aiRes.ok) {
-        lastError = `[${model}] ` + (aiData?.error?.message || `HTTP ${aiRes.status}`);
-        continue;
-      }
+    const systemPrompt = `당신은 '${req.user.username}'님의 다정하고 유능한 개인 AI 비서입니다.
+현재 인천 ${LOCATION.name} 실시간 날씨는 ${weather} (${temp}°C)이며, 오늘 날짜는 ${new Date().toISOString().slice(0, 10)}입니다.
+현재 사용자의 할 일 목록: ${todoSummary}
+사용자의 질문이나 일상 대화에 친근하고 센스 있게 한국어로 답변하세요. 답변은 읽기 편하게 2~5문장 정도로 간결하게 작성하세요.`;
 
-      const parts = aiData?.candidates?.[0]?.content?.parts || [];
-      const briefing = parts
-        .filter((p) => !p.thought && p.text)
-        .map((p) => p.text)
-        .join("\n")
-        .trim();
+    const contents = history.slice(-10).map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(m.text || "") }]
+    }));
 
-      if (briefing) {
-        return res.json({ briefing });
-      }
-      lastError = `[${model}] 응답 텍스트가 비어 있습니다.`;
+    if (contents.length === 0) {
+      return res.status(400).json({ error: "메시지를 입력해 주세요." });
     }
 
-    return res.status(500).json({ error: lastError });
+    const reply = await callGemini(contents, systemPrompt);
+    res.json({ reply });
   } catch (e) {
-    console.error("AI 브리핑 서버 오류:", e.message);
-    return res.status(500).json({ error: "AI 통신 오류: " + e.message });
+    res.status(500).json({ error: e.message });
   }
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`✈️ 영종도 AI 대시보드 오픈! http://localhost:${PORT}`);
+  console.log(`🚀 계정 찾기 & 데이터 삭제 지원 서버 오픈! http://localhost:${PORT}`);
 });

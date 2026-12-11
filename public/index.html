@@ -3,62 +3,153 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>React + AI 스마트 대시보드</title>
+  <title>AI 스마트 대시보드 Pro</title>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
-    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 36px 16px; }
-    .container { max-width: 600px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
-    .info-banner { background: #334155; color: #38bdf8; padding: 13px 18px; border-radius: 10px; margin-bottom: 18px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
-    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 10px; }
-    h1 { margin: 0; font-size: 21px; display: flex; align-items: center; gap: 8px; }
+    * { box-sizing: border-box; }
+    body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 30px 14px; }
+    .container { max-width: 650px; margin: 0 auto; background: #1e293b; padding: 26px; border-radius: 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
+    .info-banner { background: #334155; color: #38bdf8; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
     .react-tag { background: #0891b2; color: #e0f2fe; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
-    .pin-box { width: 95px; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fbbf24; font-weight: bold; text-align: center; }
-    .subtitle { color: #94a3b8; margin-bottom: 16px; font-size: 14px; }
-    .ai-box { background: linear-gradient(135deg, #1e1b4b, #312e81); border: 1px solid #6366f1; padding: 16px; border-radius: 12px; margin-bottom: 20px; }
-    .ai-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .ai-btn { background: #6366f1; color: white; border: none; padding: 9px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; transition: 0.2s; }
-    .ai-btn:hover { background: #4f46e5; }
-    .ai-btn:disabled { opacity: 0.6; cursor: wait; }
-    .ai-text { margin-top: 12px; line-height: 1.6; font-size: 14px; color: #e0e7ff; white-space: pre-line; background: rgba(15, 23, 42, 0.5); padding: 12px; border-radius: 8px; word-break: break-word; }
-    .add-form { display: flex; gap: 8px; margin-bottom: 16px; }
-    .add-form select { padding: 12px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 14px; }
-    .add-form input { flex: 1; padding: 12px; border: 1px solid #475569; background: #0f172a; color: white; border-radius: 8px; font-size: 15px; }
-    .add-form button { background: #3b82f6; color: white; border: none; padding: 12px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
-    .filter-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
-    .tab-btn { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; }
+    .user-bar { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #cbd5e1; }
+    .small-btn { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .subtitle { color: #94a3b8; margin-bottom: 16px; font-size: 13px; }
+
+    /* 🔐 로그인 / 회원가입 / 찾기·삭제 카드 */
+    .auth-card { background: #0f172a; border: 1px solid #334155; padding: 22px; border-radius: 14px; margin-top: 14px; }
+    .auth-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .auth-tab { flex: 1; padding: 10px 6px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .auth-tab.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .sub-tab { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; cursor: pointer; font-size: 12.5px; }
+    .sub-tab.active { background: #475569; color: #f8fafc; font-weight: bold; border-color: #64748b; }
+    .sub-tab.danger.active { background: #7f1d1d; color: #fecaca; border-color: #ef4444; }
+    .auth-input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 14px; }
+    .auth-submit { width: 100%; padding: 12px; border-radius: 8px; border: none; background: #6366f1; color: white; font-weight: bold; font-size: 14.5px; cursor: pointer; }
+    .auth-submit.danger { background: #dc2626; }
+    .auth-hint { color: #94a3b8; font-size: 12px; margin: -4px 0 12px; line-height: 1.5; }
+    .auth-error { color: #fca5a5; font-size: 13px; margin-bottom: 10px; background: rgba(127,29,29,0.35); padding: 9px 12px; border-radius: 8px; }
+    .auth-success { color: #86efac; font-size: 13px; margin-bottom: 10px; background: rgba(20,83,45,0.4); padding: 10px 12px; border-radius: 8px; line-height: 1.5; }
+
+    /* ⚙️ 로그인 후 내 계정 & 데이터 관리 패널 */
+    .account-panel { background: #0f172a; border: 1px solid #475569; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+    .account-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .account-row input { flex: 1; min-width: 170px; padding: 9px 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 13px; }
+    .danger-zone { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #334155; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    .btn-warn { background: #b45309; color: #fef3c7; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
+    .btn-danger-solid { background: #dc2626; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
+
+    /* 🤖 AI 브리핑 & 미니 채팅창 */
+    .ai-box { background: linear-gradient(135deg, #1e1b4b, #312e81); border: 1px solid #6366f1; padding: 15px; border-radius: 12px; margin-bottom: 18px; }
+    .ai-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ai-btn-group { display: flex; gap: 6px; }
+    .ai-btn { background: #6366f1; color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; }
+    .ai-btn.chat-toggle { background: #0ea5e9; }
+    .ai-text { margin-top: 12px; line-height: 1.6; font-size: 14px; color: #e0e7ff; white-space: pre-line; background: rgba(15, 23, 42, 0.55); padding: 12px; border-radius: 8px; }
+
+    .chat-panel { margin-top: 12px; background: #0f172a; border: 1px solid #4f46e5; border-radius: 10px; overflow: hidden; }
+    .chat-messages { max-height: 230px; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .bubble { max-width: 85%; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; white-space: pre-line; word-break: break-word; }
+    .bubble.user { align-self: flex-end; background: #3b82f6; color: white; border-bottom-right-radius: 2px; }
+    .bubble.assistant { align-self: flex-start; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-bottom-left-radius: 2px; }
+    .chat-form { display: flex; border-top: 1px solid #334155; }
+    .chat-form input { flex: 1; padding: 11px 12px; border: none; background: #0f172a; color: white; font-size: 13.5px; outline: none; }
+    .chat-form button { background: #6366f1; color: white; border: none; padding: 0 16px; font-weight: bold; cursor: pointer; }
+
+    /* 📅 할 일 & D-Day */
+    .add-form { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .add-form select { padding: 11px 8px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 13px; }
+    .add-form input[type="text"] { flex: 1; min-width: 160px; padding: 11px; border: 1px solid #475569; background: #0f172a; color: white; border-radius: 8px; font-size: 14px; }
+    .add-form input[type="date"] { padding: 10px; border: 1px solid #475569; background: #0f172a; color: #cbd5e1; border-radius: 8px; font-size: 13px; color-scheme: dark; }
+    .add-form button { background: #3b82f6; color: white; border: none; padding: 11px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+    .filter-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 12.5px; }
     .tab-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; font-weight: bold; }
+
     ul { list-style: none; padding: 0; margin: 0; }
-    .todo-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px; border-bottom: 1px solid #334155; gap: 10px; }
-    .badge { background: #334155; color: #cbd5e1; font-size: 12px; padding: 3px 8px; border-radius: 6px; margin-right: 6px; }
+    .todo-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 6px; border-bottom: 1px solid #334155; gap: 8px; }
+    .todo-left { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; line-height: 1.4; }
+    .badge { background: #334155; color: #cbd5e1; font-size: 11.5px; padding: 2px 7px; border-radius: 6px; }
+    .dday-badge { font-size: 11.5px; font-weight: bold; padding: 2px 8px; border-radius: 999px; }
+    .dday-urgent { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
+    .dday-soon { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+    .dday-normal { background: #0f172a; color: #38bdf8; border: 1px solid #0284c7; }
+    .dday-past { background: #334155; color: #94a3b8; }
     .done { text-decoration: line-through; color: #64748b; }
-    .btn-group { display: flex; gap: 6px; flex-shrink: 0; }
-    .btn-edit { background: #0284c7; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
-    .btn-toggle { background: #475569; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
-    .btn-delete { background: #7f1d1d; color: #fca5a5; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+    .btn-group { display: flex; gap: 5px; flex-shrink: 0; }
+    .btn-edit { background: #0284c7; color: white; border: none; padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .btn-toggle { background: #475569; color: white; border: none; padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .btn-delete { background: #7f1d1d; color: #fca5a5; border: none; padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; }
   </style>
 </head>
 <body>
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect } = React;
+    const { useState, useEffect, useRef } = React;
     const CATEGORIES = ["전체", "📌 일반", "🍲 맛집", "💻 공부", "🏃 운동"];
 
+    function getDdayInfo(dueDateStr) {
+      if (!dueDateStr) return null;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const [y, m, d] = dueDateStr.split("-").map(Number);
+      const target = new Date(y, m - 1, d);
+      const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays === 0) return { label: "🔥 D-Day", cls: "dday-urgent" };
+      if (diffDays > 0 && diffDays <= 3) return { label: `⏰ D-${diffDays}`, cls: "dday-soon" };
+      if (diffDays > 3) return { label: `D-${diffDays}`, cls: "dday-normal" };
+      return { label: `D+${Math.abs(diffDays)}`, cls: "dday-past" };
+    }
+
     function App() {
-      const [info, setInfo] = useState({ weather: "⏳ 날씨 확인중", temp: "-", usdToKrw: "-" });
+      const [info, setInfo] = useState({ location: "영종도", weather: "⏳ 날씨 확인중", temp: "-", usdToKrw: "-" });
+      const [token, setToken] = useState(() => localStorage.getItem("authToken") || "");
+      const [username, setUsername] = useState(() => localStorage.getItem("authUser") || "");
+
+      // 인증 화면 탭: 'login' | 'register' | 'help'
+      const [authMode, setAuthMode] = useState("login");
+      // 찾기/삭제 세부 탭: 'findId' | 'resetPw' | 'deleteAcc'
+      const [helpMode, setHelpMode] = useState("findId");
+      const [idInput, setIdInput] = useState("");
+      const [pwInput, setPwInput] = useState("");
+      const [recoveryInput, setRecoveryInput] = useState("");
+      const [newPwInput, setNewPwInput] = useState("");
+      const [authError, setAuthError] = useState("");
+      const [authSuccess, setAuthSuccess] = useState("");
+
+      // 로그인 후 계정 설정 패널 상태
+      const [accountOpen, setAccountOpen] = useState(false);
+      const [newRecoveryCode, setNewRecoveryCode] = useState("");
+
+      // 할 일 & D-Day 상태
       const [todos, setTodos] = useState([]);
-      const [pin, setPin] = useState(() => localStorage.getItem("savedPin") || "");
       const [category, setCategory] = useState("📌 일반");
       const [filter, setFilter] = useState("전체");
       const [title, setTitle] = useState("");
+      const [dueDate, setDueDate] = useState("");
+
+      // AI 브리핑 & 미니 채팅 상태
       const [aiText, setAiText] = useState("");
       const [aiLoading, setAiLoading] = useState(false);
+      const [chatOpen, setChatOpen] = useState(false);
+      const [chatInput, setChatInput] = useState("");
+      const [chatLoading, setChatLoading] = useState(false);
+      const [messages, setMessages] = useState([
+        { role: "assistant", text: "안녕하세요! 일정 정리, 영종도 날씨, 맛집·공부 계획 등 무엇이든 편하게 물어보세요 😊" }
+      ]);
+      const chatEndRef = useRef(null);
 
-      useEffect(() => {
-        localStorage.setItem("savedPin", pin);
-      }, [pin]);
+      const clearAuthMessages = () => {
+        setAuthError("");
+        setAuthSuccess("");
+      };
 
       const loadInfo = async () => {
         try {
@@ -67,104 +158,239 @@
         } catch (e) {}
       };
 
-      const loadTodos = async () => {
-        try {
-          const res = await fetch("/api/todos");
-          setTodos(await res.json());
-        } catch (e) {}
-      };
-
-      useEffect(() => {
-        loadInfo();
-        loadTodos();
-      }, []);
-
-      const requestWithPin = async (url, options = {}) => {
+      const authFetch = async (url, options = {}) => {
         const res = await fetch(url, {
           ...options,
-          headers: { "Content-Type": "application/json", "x-pin": pin }
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          }
         });
         if (res.status === 401) {
-          alert("🚨 비밀번호가 틀렸습니다! 오른쪽 위 암호칸을 확인하세요.");
+          handleLogout();
           return null;
         }
         return res;
       };
 
+      const loadTodos = async () => {
+        if (!token) return;
+        const res = await authFetch("/api/todos");
+        if (res) setTodos(await res.json());
+      };
+
+      useEffect(() => { loadInfo(); }, []);
+      useEffect(() => { if (token) loadTodos(); }, [token]);
+      useEffect(() => {
+        if (chatEndRef.current) chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+      }, [messages, chatOpen]);
+
+      // 🔑 로그인 & 회원가입 제출
+      const handleAuthSubmit = async (e) => {
+        e.preventDefault();
+        clearAuthMessages();
+        const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+        const payload = authMode === "login"
+          ? { username: idInput, password: pwInput }
+          : { username: idInput, password: pwInput, recoveryCode: recoveryInput };
+
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setAuthError(data.error || "요청에 실패했습니다.");
+            return;
+          }
+          localStorage.setItem("authToken", data.token);
+          localStorage.setItem("authUser", data.username);
+          setToken(data.token);
+          setUsername(data.username);
+          setIdInput("");
+          setPwInput("");
+          setRecoveryInput("");
+        } catch (err) {
+          setAuthError("서버와 연결할 수 없습니다.");
+        }
+      };
+
+      // 🔍 아이디 찾기 / 비밀번호 재설정 / 로그인 전 계정 영구 삭제
+      const handleHelpSubmit = async (e) => {
+        e.preventDefault();
+        clearAuthMessages();
+
+        try {
+          if (helpMode === "findId") {
+            const res = await fetch("/api/auth/find-id", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ recoveryCode: recoveryInput })
+            });
+            const data = await res.json();
+            if (!res.ok) return setAuthError(data.error);
+            setAuthSuccess(`✅ 찾은 아이디: [ ${data.usernames.join(", ")} ]`);
+          } else if (helpMode === "resetPw") {
+            const res = await fetch("/api/auth/reset-password", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                username: idInput,
+                recoveryCode: recoveryInput,
+                newPassword: newPwInput
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) return setAuthError(data.error);
+            setAuthSuccess("✅ " + data.message);
+            setNewPwInput("");
+          } else if (helpMode === "deleteAcc") {
+            const ok = confirm(`⚠️ 정말 '${idInput}' 계정과 저장된 모든 할 일 데이터를 영구 삭제할까요? (복구 불가)`);
+            if (!ok) return;
+            const res = await fetch("/api/auth/delete-account-public", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username: idInput, secret: recoveryInput })
+            });
+            const data = await res.json();
+            if (!res.ok) return setAuthError(data.error);
+            setAuthSuccess("🗑️ " + data.message);
+            setIdInput("");
+            setRecoveryInput("");
+          }
+        } catch (err) {
+          setAuthError("서버 통신 오류가 발생했습니다.");
+        }
+      };
+
+      const handleLogout = () => {
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("authUser");
+        setToken("");
+        setUsername("");
+        setTodos([]);
+        setAiText("");
+        setAccountOpen(false);
+      };
+
+      // ⚙️ 로그인 후: 복구 코드 변경 / 할 일 전체 삭제 / 회원탈퇴
+      const handleSaveRecoveryCode = async (e) => {
+        e.preventDefault();
+        const res = await authFetch("/api/account/recovery-code", {
+          method: "PATCH",
+          body: JSON.stringify({ recoveryCode: newRecoveryCode })
+        });
+        if (!res) return;
+        const data = await res.json();
+        if (!res.ok) return alert(data.error);
+        alert("✅ " + data.message);
+        setNewRecoveryCode("");
+      };
+
+      const handleClearMyTodos = async () => {
+        if (!confirm("⚠️ 내 계정의 모든 할 일 목록을 한 번에 삭제(초기화)할까요?")) return;
+        const res = await authFetch("/api/account/todos", { method: "DELETE" });
+        if (res) {
+          loadTodos();
+          alert("🧹 모든 할 일 데이터가 깨끗하게 삭제되었습니다.");
+        }
+      };
+
+      const handleDeleteMyAccount = async () => {
+        if (!confirm(`🚨 정말 '${username}' 계정을 탈퇴하고 모든 데이터를 영구 삭제할까요?\n삭제 후에는 복구할 수 없습니다.`)) return;
+        const res = await authFetch("/api/account", { method: "DELETE" });
+        if (res) {
+          alert("🗑️ 계정과 모든 데이터가 영구 삭제되었습니다.");
+          handleLogout();
+        }
+      };
+
+      // 📝 할 일 CRUD
       const handleAdd = async (e) => {
         e.preventDefault();
         if (!title.trim()) return;
-        const res = await requestWithPin("/api/todos", {
+        const res = await authFetch("/api/todos", {
           method: "POST",
-          body: JSON.stringify({ title: title.trim(), category })
+          body: JSON.stringify({ title: title.trim(), category, dueDate })
         });
         if (res) {
           setTitle("");
+          setDueDate("");
           loadTodos();
         }
       };
 
       const handleEdit = async (todo) => {
-        const newTitle = prompt("✏️ 수정할 내용을 입력하세요:", todo.title);
-        if (!newTitle || !newTitle.trim()) return;
-        const res = await requestWithPin(`/api/todos/${todo.id}`, {
+        const newTitle = prompt("✏️ 수정할 할 일 제목:", todo.title);
+        if (newTitle === null || !newTitle.trim()) return;
+        const newDue = prompt("📅 마감일 수정 (YYYY-MM-DD 형식, 비우면 해제):", todo.due_date || "");
+        if (newDue === null) return;
+
+        const res = await authFetch(`/api/todos/${todo.id}`, {
           method: "PATCH",
-          body: JSON.stringify({ title: newTitle.trim() })
+          body: JSON.stringify({ title: newTitle.trim(), dueDate: newDue.trim() })
         });
         if (res) loadTodos();
       };
 
       const handleToggle = async (id) => {
-        if (await requestWithPin(`/api/todos/${id}`, { method: "PATCH" })) loadTodos();
+        if (await authFetch(`/api/todos/${id}`, { method: "PATCH" })) loadTodos();
       };
 
       const handleDelete = async (id) => {
-        if (await requestWithPin(`/api/todos/${id}`, { method: "DELETE" })) loadTodos();
+        if (await authFetch(`/api/todos/${id}`, { method: "DELETE" })) loadTodos();
       };
 
+      // 🤖 AI 브리핑 & 채팅
       const handleAiBriefing = async () => {
         setAiLoading(true);
-        setAiText("⏳ AI 비서에게 연결 중입니다 (최대 12초)...");
+        setAiText("⏳ 날씨와 D-Day 일정을 분석하고 있습니다...");
+        try {
+          const res = await authFetch("/api/ai-briefing", {
+            method: "POST",
+            body: JSON.stringify({ weather: info.weather, temp: info.temp })
+          });
+          if (!res) return;
+          const data = await res.json();
+          setAiText(data.error ? "⚠️ " + data.error : data.briefing);
+        } catch (err) {
+          setAiText("⚠️ AI 서버 연결 실패");
+        } finally {
+          setAiLoading(false);
+        }
+      };
 
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15000);
+      const handleSendChat = async (e) => {
+        e.preventDefault();
+        const text = chatInput.trim();
+        if (!text || chatLoading) return;
+
+        const nextMessages = [...messages, { role: "user", text }];
+        setMessages(nextMessages);
+        setChatInput("");
+        setChatLoading(true);
 
         try {
-          const res = await fetch("/api/ai-briefing", {
+          const res = await authFetch("/api/ai-chat", {
             method: "POST",
-            headers: { "Content-Type": "application/json", "x-pin": pin },
-            body: JSON.stringify({ weather: info.weather, temp: info.temp }),
-            signal: controller.signal
+            body: JSON.stringify({
+              messages: nextMessages,
+              weather: info.weather,
+              temp: info.temp
+            })
           });
-
-          if (res.status === 401) {
-            setAiText("🚨 비밀번호가 틀렸습니다! 오른쪽 위 암호칸을 확인해 주세요.");
-            return;
-          }
-
-          const rawText = await res.text();
-          let data;
-          try {
-            data = JSON.parse(rawText);
-          } catch (e) {
-            setAiText("⚠️ 서버가 아직 재배포 중이거나 옛날 버전입니다: " + rawText.slice(0, 120));
-            return;
-          }
-
-          if (data.error) {
-            setAiText("⚠️ 원인 발견: " + data.error);
-          } else {
-            setAiText(data.briefing);
-          }
+          if (!res) return;
+          const data = await res.json();
+          setMessages([
+            ...nextMessages,
+            { role: "assistant", text: data.error ? "⚠️ " + data.error : data.reply }
+          ]);
         } catch (err) {
-          if (err.name === "AbortError") {
-            setAiText("⚠️ 15초 시간 초과! 서버가 잠들어 있거나 응답이 지연되었습니다. 다시 한 번 눌러보세요.");
-          } else {
-            setAiText("⚠️ 서버 연결 실패 (" + err.message + ") — 터미널 서버 실행 여부 또는 Render 배포 상태를 확인해 주세요.");
-          }
+          setMessages([...nextMessages, { role: "assistant", text: "⚠️ 통신 오류가 발생했습니다." }]);
         } finally {
-          clearTimeout(timer);
-          setAiLoading(false);
+          setChatLoading(false);
         }
       };
 
@@ -177,83 +403,330 @@
       return (
         <div className="container">
           <div className="info-banner">
-            <span>{info.weather} 영종도 {info.temp}°C</span>
+            <span>{info.weather} {info.location || "영종도"} {info.temp}°C</span>
             <span>💵 1달러: {info.usdToKrw}원</span>
           </div>
 
           <div className="top-row">
             <h1>
-              🚀 AI 스마트 대시보드 <span className="react-tag">⚛️ React</span>
+              🚀 AI 스마트 대시보드 <span className="react-tag">⚛️ SaaS</span>
             </h1>
-            <input
-              type="password"
-              className="pin-box"
-              placeholder="🔒 암호 입력"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-            />
+            {token && (
+              <div className="user-bar">
+                <span>👤 <strong>{username}</strong>님</span>
+                <button className="small-btn" onClick={() => setAccountOpen((p) => !p)}>
+                  ⚙️ 계정/삭제
+                </button>
+                <button className="small-btn" onClick={handleLogout}>로그아웃</button>
+              </div>
+            )}
           </div>
 
-          <p className="subtitle">
-            남은 할 일: <strong>{remainingCount}개</strong> / 전체 {todos.length}개
-          </p>
+          {/* 🔐 로그인 전 화면 */}
+          {!token ? (
+            <div className="auth-card">
+              <div className="auth-tabs">
+                <button
+                  type="button"
+                  className={`auth-tab ${authMode === "login" ? "active" : ""}`}
+                  onClick={() => { setAuthMode("login"); clearAuthMessages(); }}
+                >
+                  🔑 로그인
+                </button>
+                <button
+                  type="button"
+                  className={`auth-tab ${authMode === "register" ? "active" : ""}`}
+                  onClick={() => { setAuthMode("register"); clearAuthMessages(); }}
+                >
+                  ✨ 회원가입
+                </button>
+                <button
+                  type="button"
+                  className={`auth-tab ${authMode === "help" ? "active" : ""}`}
+                  onClick={() => { setAuthMode("help"); clearAuthMessages(); }}
+                >
+                  🔍 찾기 / 계정삭제
+                </button>
+              </div>
 
-          <div className="ai-box">
-            <div className="ai-header">
-              <span>🤖 <strong>Gemini AI 일정 코치</strong></span>
-              <button className="ai-btn" onClick={handleAiBriefing} disabled={aiLoading}>
-                {aiLoading ? "⏳ 분석 중..." : "✨ AI 오늘 일정 브리핑 (v2)"}
-              </button>
-            </div>
-            {aiText && <div className="ai-text">{aiText}</div>}
-          </div>
+              {authError && <div className="auth-error">🚨 {authError}</div>}
+              {authSuccess && <div className="auth-success">{authSuccess}</div>}
 
-          <form className="add-form" onSubmit={handleAdd}>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {CATEGORIES.slice(1).map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
-            <input
-              type="text"
-              placeholder="할 일을 입력하세요"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <button type="submit">추가</button>
-          </form>
-
-          <div className="filter-tabs">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                className={`tab-btn ${filter === cat ? "active" : ""}`}
-                onClick={() => setFilter(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <ul>
-            {filteredTodos.map((todo) => (
-              <li key={todo.id} className="todo-item">
-                <span className={todo.done ? "done" : ""}>
-                  {todo.done ? "✅ " : "⬜ "}
-                  <span className="badge">{todo.category || "📌 일반"}</span>
-                  {todo.title}
-                </span>
-                <div className="btn-group">
-                  <button className="btn-edit" onClick={() => handleEdit(todo)}>수정</button>
-                  <button className="btn-toggle" onClick={() => handleToggle(todo.id)}>
-                    {todo.done ? "취소" : "완료"}
+              {authMode !== "help" ? (
+                <form onSubmit={handleAuthSubmit}>
+                  <input
+                    type="text"
+                    className="auth-input"
+                    placeholder="아이디 (2자 이상)"
+                    value={idInput}
+                    onChange={(e) => setIdInput(e.target.value)}
+                    required
+                  />
+                  <input
+                    type="password"
+                    className="auth-input"
+                    placeholder="비밀번호 (4자 이상)"
+                    value={pwInput}
+                    onChange={(e) => setPwInput(e.target.value)}
+                    required
+                  />
+                  {authMode === "register" && (
+                    <>
+                      <input
+                        type="text"
+                        className="auth-input"
+                        placeholder="🔐 본인확인 복구 코드 (예: 내 보물 1호 단어 또는 숫자)"
+                        value={recoveryInput}
+                        onChange={(e) => setRecoveryInput(e.target.value)}
+                        required
+                      />
+                      <div className="auth-hint">
+                        💡 아이디·비밀번호 분실 시 찾기 및 계정 삭제에 사용되는 나만의 비밀 키워드입니다.
+                      </div>
+                    </>
+                  )}
+                  <button type="submit" className="auth-submit">
+                    {authMode === "login" ? "내 대시보드 입장하기" : "새 계정 만들고 시작하기"}
                   </button>
-                  <button className="btn-delete" onClick={() => handleDelete(todo.id)}>삭제</button>
+                </form>
+              ) : (
+                /* 🔍 아이디 찾기 / 비밀번호 재설정 / 계정 및 데이터 영구 삭제 */
+                <div>
+                  <div className="sub-tabs">
+                    <button
+                      type="button"
+                      className={`sub-tab ${helpMode === "findId" ? "active" : ""}`}
+                      onClick={() => { setHelpMode("findId"); clearAuthMessages(); }}
+                    >
+                      아이디 찾기
+                    </button>
+                    <button
+                      type="button"
+                      className={`sub-tab ${helpMode === "resetPw" ? "active" : ""}`}
+                      onClick={() => { setHelpMode("resetPw"); clearAuthMessages(); }}
+                    >
+                      비밀번호 재설정
+                    </button>
+                    <button
+                      type="button"
+                      className={`sub-tab danger ${helpMode === "deleteAcc" ? "active" : ""}`}
+                      onClick={() => { setHelpMode("deleteAcc"); clearAuthMessages(); }}
+                    >
+                      계정·데이터 삭제
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleHelpSubmit}>
+                    {helpMode === "findId" && (
+                      <>
+                        <input
+                          type="text"
+                          className="auth-input"
+                          placeholder="가입할 때 설정한 복구 코드 입력"
+                          value={recoveryInput}
+                          onChange={(e) => setRecoveryInput(e.target.value)}
+                          required
+                        />
+                        <div className="auth-hint">
+                          💡 복구 코드(또는 서버 관리자 PIN)를 입력하면 가입된 아이디를 찾아드립니다.
+                        </div>
+                        <button type="submit" className="auth-submit">내 아이디 찾기</button>
+                      </>
+                    )}
+
+                    {helpMode === "resetPw" && (
+                      <>
+                        <input
+                          type="text"
+                          className="auth-input"
+                          placeholder="아이디 입력"
+                          value={idInput}
+                          onChange={(e) => setIdInput(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="text"
+                          className="auth-input"
+                          placeholder="가입 시 설정한 복구 코드 입력"
+                          value={recoveryInput}
+                          onChange={(e) => setRecoveryInput(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="password"
+                          className="auth-input"
+                          placeholder="새로 사용할 비밀번호 (4자 이상)"
+                          value={newPwInput}
+                          onChange={(e) => setNewPwInput(e.target.value)}
+                          required
+                        />
+                        <button type="submit" className="auth-submit">새 비밀번호로 변경하기</button>
+                      </>
+                    )}
+
+                    {helpMode === "deleteAcc" && (
+                      <>
+                        <input
+                          type="text"
+                          className="auth-input"
+                          placeholder="삭제할 아이디 입력"
+                          value={idInput}
+                          onChange={(e) => setIdInput(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="password"
+                          className="auth-input"
+                          placeholder="비밀번호 또는 복구 코드 입력"
+                          value={recoveryInput}
+                          onChange={(e) => setRecoveryInput(e.target.value)}
+                          required
+                        />
+                        <div className="auth-hint">
+                          ⚠️ 삭제 시 해당 계정의 아이디 정보와 저장된 모든 할 일 목록이 DB에서 영구 삭제됩니다.
+                        </div>
+                        <button type="submit" className="auth-submit danger">
+                          🗑️ 계정 및 모든 데이터 영구 삭제
+                        </button>
+                      </>
+                    )}
+                  </form>
                 </div>
-              </li>
-            ))}
-          </ul>
+              )}
+            </div>
+          ) : (
+            /* 🎉 로그인 후 개인 대시보드 화면 */
+            <>
+              <p className="subtitle">
+                남은 할 일: <strong>{remainingCount}개</strong> / 전체 {todos.length}개 (D-Day 임박순 자동 정렬)
+              </p>
+
+              {/* ⚙️ 내 계정 & 데이터 삭제 관리 패널 */}
+              {accountOpen && (
+                <div className="account-panel">
+                  <strong>⚙️ 내 계정 및 데이터 관리</strong>
+                  <form className="account-row" onSubmit={handleSaveRecoveryCode}>
+                    <input
+                      type="text"
+                      placeholder="새 본인확인 복구 코드 등록/변경 (2자 이상)"
+                      value={newRecoveryCode}
+                      onChange={(e) => setNewRecoveryCode(e.target.value)}
+                      required
+                    />
+                    <button type="submit" className="small-btn">복구 코드 저장</button>
+                  </form>
+
+                  <div className="danger-zone">
+                    <button type="button" className="btn-warn" onClick={handleClearMyTodos}>
+                      🧹 내 할 일 데이터 전체 삭제
+                    </button>
+                    <button type="button" className="btn-danger-solid" onClick={handleDeleteMyAccount}>
+                      🗑️ 회원탈퇴 (계정+데이터 영구 삭제)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="ai-box">
+                <div className="ai-header">
+                  <span>🤖 <strong>Gemini AI 비서</strong></span>
+                  <div className="ai-btn-group">
+                    <button className="ai-btn" onClick={handleAiBriefing} disabled={aiLoading}>
+                      {aiLoading ? "⏳ 분석 중..." : "✨ 일정 브리핑"}
+                    </button>
+                    <button
+                      className="ai-btn chat-toggle"
+                      onClick={() => setChatOpen((prev) => !prev)}
+                    >
+                      {chatOpen ? "💬 채팅 닫기" : "💬 AI 미니 채팅"}
+                    </button>
+                  </div>
+                </div>
+
+                {aiText && <div className="ai-text">{aiText}</div>}
+
+                {chatOpen && (
+                  <div className="chat-panel">
+                    <div className="chat-messages">
+                      {messages.map((m, idx) => (
+                        <div key={idx} className={`bubble ${m.role}`}>
+                          {m.text}
+                        </div>
+                      ))}
+                      {chatLoading && <div className="bubble assistant">⏳ 답변 작성 중...</div>}
+                      <div ref={chatEndRef} />
+                    </div>
+                    <form className="chat-form" onSubmit={handleSendChat}>
+                      <input
+                        type="text"
+                        placeholder="AI에게 무엇이든 물어보세요 (예: 오늘 일정 중에 뭐부터 할까?)"
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                      />
+                      <button type="submit" disabled={chatLoading}>전송</button>
+                    </form>
+                  </div>
+                )}
+              </div>
+
+              <form className="add-form" onSubmit={handleAdd}>
+                <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {CATEGORIES.slice(1).map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  placeholder="할 일을 입력하세요"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+                <input
+                  type="date"
+                  title="D-Day 목표 날짜 (선택)"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+                <button type="submit">추가</button>
+              </form>
+
+              <div className="filter-tabs">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    className={`tab-btn ${filter === cat ? "active" : ""}`}
+                    onClick={() => setFilter(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <ul>
+                {filteredTodos.map((todo) => {
+                  const dday = getDdayInfo(todo.due_date);
+                  return (
+                    <li key={todo.id} className="todo-item">
+                      <div className={`todo-left ${todo.done ? "done" : ""}`}>
+                        <span>{todo.done ? "✅" : "⬜"}</span>
+                        <span className="badge">{todo.category || "📌 일반"}</span>
+                        {dday && <span className={`dday-badge ${dday.cls}`}>{dday.label}</span>}
+                        <span>{todo.title}</span>
+                      </div>
+                      <div className="btn-group">
+                        <button className="btn-edit" onClick={() => handleEdit(todo)}>수정</button>
+                        <button className="btn-toggle" onClick={() => handleToggle(todo.id)}>
+                          {todo.done ? "취소" : "완료"}
+                        </button>
+                        <button className="btn-delete" onClick={() => handleDelete(todo.id)}>삭제</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
         </div>
       );
     }
