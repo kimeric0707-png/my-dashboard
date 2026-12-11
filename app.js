@@ -16,10 +16,11 @@ const TOKEN_SECRET = (process.env.TOKEN_SECRET || MASTER_PIN || "my-dashboard-se
 const LOCATION = {
   name: "영종도",
   lat: 37.4922,
-  lon: 126.4945
+  lon: 126.4945,
+  tideStation: "DT_0001"
 };
 
-// 🔐 암호화(해싱) & 검증 함수 (비밀번호와 복구 코드 모두 암호화하여 안전하게 저장)
+// 🔐 암호화 & 인증 유틸
 const hashSecret = (plain) => {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(plain, salt, 64).toString("hex");
@@ -34,7 +35,6 @@ const verifySecret = (plain, stored) => {
   return crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(originalHash, "hex"));
 };
 
-// 본인 복구 코드 또는 서버 마스터 PIN(ADMIN_PIN) 일치 여부 확인
 const isRecoveryAuthorized = (inputCode, userRecoveryHash) => {
   const clean = (inputCode || "").trim();
   if (!clean) return false;
@@ -42,7 +42,6 @@ const isRecoveryAuthorized = (inputCode, userRecoveryHash) => {
   return verifySecret(clean, userRecoveryHash);
 };
 
-// 🎫 토큰 발급 & 검증
 const createToken = (userId, username) => {
   const payload = Buffer.from(
     JSON.stringify({ userId, username, exp: Date.now() + 1000 * 60 * 60 * 24 * 14 })
@@ -76,7 +75,7 @@ const requireAuth = (req, res, next) => {
   next();
 };
 
-// 👤 1. 회원가입 (아이디 + 비밀번호 + 본인확인용 복구 코드)
+// 👤 회원 인증 & 찾기/삭제 API
 app.post("/api/auth/register", async (req, res) => {
   try {
     const username = (req.body.username || "").trim();
@@ -87,7 +86,7 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(400).json({ error: "아이디는 2자 이상, 비밀번호는 4자 이상 입력해 주세요." });
     }
     if (recoveryCode.length < 2) {
-      return res.status(400).json({ error: "아이디/비밀번호 찾기용 복구 코드(2자 이상)를 입력해 주세요." });
+      return res.status(400).json({ error: "복구 코드(2자 이상)를 입력해 주세요." });
     }
 
     const existing = await db.findUserByUsername(username);
@@ -95,66 +94,47 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(409).json({ error: "이미 사용 중인 아이디입니다." });
     }
 
-    const passwordHash = hashSecret(password);
-    const recoveryHash = hashSecret(recoveryCode);
-    const userId = await db.createUser(username, passwordHash, recoveryHash);
-    const token = createToken(userId, username);
-
-    res.json({ token, username });
+    const userId = await db.createUser(username, hashSecret(password), hashSecret(recoveryCode));
+    res.json({ token: createToken(userId, username), username });
   } catch (e) {
-    console.error("회원가입 오류:", e.message);
     res.status(500).json({ error: "회원가입 처리 중 오류가 발생했습니다." });
   }
 });
 
-// 🔑 2. 로그인
 app.post("/api/auth/login", async (req, res) => {
   try {
     const username = (req.body.username || "").trim();
     const password = req.body.password || "";
-
     const user = await db.findUserByUsername(username);
     if (!user || !verifySecret(password, user.password_hash)) {
       return res.status(401).json({ error: "아이디 또는 비밀번호가 일치하지 않습니다." });
     }
-
-    const token = createToken(Number(user.id), user.username);
-    res.json({ token, username: user.username });
+    res.json({ token: createToken(Number(user.id), user.username), username: user.username });
   } catch (e) {
     res.status(500).json({ error: "로그인 처리 중 오류가 발생했습니다." });
   }
 });
 
-// 🔍 3. 아이디 찾기 (내가 설정한 복구 코드와 일치하는 아이디 조회)
 app.post("/api/auth/find-id", async (req, res) => {
   try {
     const recoveryCode = (req.body.recoveryCode || "").trim();
-    if (!recoveryCode) {
-      return res.status(400).json({ error: "가입 시 입력한 복구 코드를 입력해 주세요." });
-    }
+    if (!recoveryCode) return res.status(400).json({ error: "복구 코드를 입력해 주세요." });
 
     const allUsers = await db.getAllUsers();
-    let matchedUsernames = [];
-
-    if (recoveryCode === MASTER_PIN) {
-      matchedUsernames = allUsers.map((u) => u.username);
-    } else {
-      matchedUsernames = allUsers
-        .filter((u) => verifySecret(recoveryCode, u.recovery_hash))
-        .map((u) => u.username);
-    }
+    const matchedUsernames =
+      recoveryCode === MASTER_PIN
+        ? allUsers.map((u) => u.username)
+        : allUsers.filter((u) => verifySecret(recoveryCode, u.recovery_hash)).map((u) => u.username);
 
     if (matchedUsernames.length === 0) {
-      return res.status(404).json({ error: "일치하는 계정을 찾을 수 없습니다. 복구 코드를 확인해 주세요." });
+      return res.status(404).json({ error: "일치하는 계정을 찾을 수 없습니다." });
     }
-
     res.json({ usernames: matchedUsernames });
   } catch (e) {
     res.status(500).json({ error: "아이디 조회 중 오류가 발생했습니다." });
   }
 });
 
-// 🔄 4. 비밀번호 재설정 (아이디 + 복구 코드로 새 비밀번호 설정)
 app.post("/api/auth/reset-password", async (req, res) => {
   try {
     const username = (req.body.username || "").trim();
@@ -162,7 +142,7 @@ app.post("/api/auth/reset-password", async (req, res) => {
     const newPassword = req.body.newPassword || "";
 
     if (!username || !recoveryCode || newPassword.length < 4) {
-      return res.status(400).json({ error: "아이디, 복구 코드, 새 비밀번호(4자 이상)를 모두 입력해 주세요." });
+      return res.status(400).json({ error: "아이디, 복구 코드, 새 비밀번호(4자 이상)를 입력해 주세요." });
     }
 
     const user = await db.findUserByUsername(username);
@@ -171,45 +151,36 @@ app.post("/api/auth/reset-password", async (req, res) => {
     }
 
     await db.updatePassword(Number(user.id), hashSecret(newPassword));
-    res.json({ ok: true, message: "비밀번호가 성공적으로 변경되었습니다! 새 비밀번호로 로그인하세요." });
+    res.json({ ok: true, message: "비밀번호가 변경되었습니다! 새 비밀번호로 로그인하세요." });
   } catch (e) {
     res.status(500).json({ error: "비밀번호 재설정 중 오류가 발생했습니다." });
   }
 });
 
-// 🗑️ 5. 로그인 전 계정 및 데이터 영구 삭제 (아이디 + 비밀번호 또는 복구 코드 확인)
 app.post("/api/auth/delete-account-public", async (req, res) => {
   try {
     const username = (req.body.username || "").trim();
     const secret = (req.body.secret || "").trim();
 
     const user = await db.findUserByUsername(username);
-    if (!user) {
-      return res.status(404).json({ error: "존재하지 않는 아이디입니다." });
-    }
+    if (!user) return res.status(404).json({ error: "존재하지 않는 아이디입니다." });
 
-    const validPw = verifySecret(secret, user.password_hash);
-    const validRecovery = isRecoveryAuthorized(secret, user.recovery_hash);
-
-    if (!validPw && !validRecovery) {
+    if (!verifySecret(secret, user.password_hash) && !isRecoveryAuthorized(secret, user.recovery_hash)) {
       return res.status(401).json({ error: "비밀번호 또는 복구 코드가 일치하지 않습니다." });
     }
 
     await db.deleteUserAndData(Number(user.id));
-    res.json({ ok: true, message: `'${username}' 계정과 모든 할 일 데이터가 영구 삭제되었습니다.` });
+    res.json({ ok: true, message: `'${username}' 계정과 모든 데이터가 영구 삭제되었습니다.` });
   } catch (e) {
     res.status(500).json({ error: "계정 삭제 중 오류가 발생했습니다." });
   }
 });
 
-// ⚙️ 6. 로그인 상태 계정 관리 API (복구 코드 변경 / 할 일 전체 삭제 / 내 계정 영구 삭제)
 app.patch("/api/account/recovery-code", requireAuth, async (req, res) => {
   const newCode = (req.body.recoveryCode || "").trim();
-  if (newCode.length < 2) {
-    return res.status(400).json({ error: "새 복구 코드는 2자 이상 입력해 주세요." });
-  }
+  if (newCode.length < 2) return res.status(400).json({ error: "복구 코드는 2자 이상 입력해 주세요." });
   await db.updateRecoveryHash(req.user.userId, hashSecret(newCode));
-  res.json({ ok: true, message: "복구 코드가 안전하게 저장되었습니다!" });
+  res.json({ ok: true, message: "복구 코드가 저장되었습니다!" });
 });
 
 app.delete("/api/account/todos", requireAuth, async (req, res) => {
@@ -222,7 +193,148 @@ app.delete("/api/account", requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-// 🌤️ 날씨 & 환율 API
+// 🌊 인천·영종도 물때표 계산 (날짜·요일 표시 + 오늘/내일 2일치 생성!)
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+const getWestSeaMulName = (lunarAge) => {
+  const halfCycle = lunarAge >= 14.765 ? lunarAge - 14.765 : lunarAge;
+  const idx = Math.floor((halfCycle / 14.765) * 15) % 15;
+  const names = [
+    "7물 (사리)", "8물", "9물", "10물", "11물",
+    "12물", "13물", "조금", "무시", "1물",
+    "2물", "3물", "4물", "5물", "6물"
+  ];
+  return names[idx] || "보통 물때";
+};
+
+const formatHHMM = (dateObj) => {
+  const kst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
+  const hh = String(kst.getUTCHours()).padStart(2, "0");
+  const mm = String(kst.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+};
+
+// 특정 일자(dayOffset: 0 = 오늘, 1 = 내일)의 영종도 물때 계산
+const calculateDayTide = (dayOffset = 0) => {
+  const now = new Date();
+  const targetKst = new Date(now.getTime() + 9 * 3600 * 1000 + dayOffset * 86400000);
+  const y = targetKst.getUTCFullYear();
+  const m = targetKst.getUTCMonth();
+  const d = targetKst.getUTCDate();
+  const weekday = WEEKDAYS[targetKst.getUTCDay()];
+
+  const startOfDayUtc = Date.UTC(y, m, d, 0, 0, 0) - 9 * 3600 * 1000;
+  const endOfDayUtc = startOfDayUtc + 24 * 3600 * 1000;
+  const noonUtc = startOfDayUtc + 12 * 3600 * 1000;
+
+  const KNOWN_NEW_MOON = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const SYNODIC_DAYS = 29.530588853;
+  const daysSince = (noonUtc - KNOWN_NEW_MOON) / 86400000;
+  const lunarAge = ((daysSince % SYNODIC_DAYS) + SYNODIC_DAYS) % SYNODIC_DAYS;
+  const mulName = getWestSeaMulName(lunarAge);
+
+  const M2_MS = 12.4206012 * 3600 * 1000;
+  const INCHEON_HIGH_OFFSET_MS = 16.95 * 3600 * 1000;
+
+  const springFactor = Math.cos((2 * Math.PI * lunarAge) / (SYNODIC_DAYS / 2));
+  const amplitude = Math.round(335 + 115 * springFactor);
+  const meanLevel = 465;
+
+  const baseHighIndex = Math.floor((startOfDayUtc - KNOWN_NEW_MOON - INCHEON_HIGH_OFFSET_MS) / M2_MS) - 1;
+  const events = [];
+
+  for (let i = baseHighIndex; i <= baseHighIndex + 5; i++) {
+    const highTime = KNOWN_NEW_MOON + INCHEON_HIGH_OFFSET_MS + i * M2_MS;
+    const lowTime = highTime + M2_MS / 2;
+
+    if (highTime >= startOfDayUtc && highTime < endOfDayUtc) {
+      events.push({
+        type: "만조",
+        time: formatHHMM(new Date(highTime)),
+        timestamp: highTime,
+        level: meanLevel + amplitude
+      });
+    }
+    if (lowTime >= startOfDayUtc && lowTime < endOfDayUtc) {
+      events.push({
+        type: "간조",
+        time: formatHHMM(new Date(lowTime)),
+        timestamp: lowTime,
+        level: Math.max(25, meanLevel - amplitude)
+      });
+    }
+  }
+
+  events.sort((a, b) => a.timestamp - b.timestamp);
+
+  return {
+    dayLabel: dayOffset === 0 ? "오늘" : "내일",
+    date: `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+    displayDate: `${m + 1}월 ${d}일 (${weekday})`,
+    mul: mulName,
+    rawEvents: events,
+    events: events.map(({ type, time, level }) => ({ type, time, level }))
+  };
+};
+
+const fetchSingleKhoaDay = async (khoaKey, dayObj) => {
+  if (!khoaKey) return dayObj;
+  try {
+    const ymd = dayObj.date.replace(/-/g, "");
+    const url = `http://www.khoa.go.kr/api/oceangrid/tideObsPreTab/search.do?ServiceKey=${encodeURIComponent(
+      khoaKey
+    )}&ObsCode=${LOCATION.tideStation}&Date=${ymd}&ResultType=json`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    const data = await res.json();
+    const rows = data?.result?.data;
+    if (Array.isArray(rows) && rows.length > 0) {
+      return {
+        ...dayObj,
+        events: rows.map((r) => ({
+          type: r.hl_code === "고조" ? "만조" : "간조",
+          time: String(r.tph_time || "").slice(11, 16),
+          level: Number(r.tph_level)
+        }))
+      };
+    }
+  } catch (e) {}
+  return dayObj;
+};
+
+const fetchYeongjongTide = async () => {
+  const khoaKey = (process.env.KHOA_API_KEY || "").trim();
+  const todayCalc = calculateDayTide(0);
+  const tomorrowCalc = calculateDayTide(1);
+
+  // 현재 시각 기준 다음 만조/간조 안내 (오늘 남은 물때가 없으면 내일 첫 물때로 안내!)
+  const nowMs = Date.now();
+  const upcoming = [...todayCalc.rawEvents, ...tomorrowCalc.rawEvents].find((ev) => ev.timestamp > nowMs);
+  let currentFlow = "🌊 조석 전환 중";
+  if (upcoming) {
+    const isTomorrow = upcoming.timestamp >= tomorrowCalc.rawEvents[0]?.timestamp && !todayCalc.rawEvents.some((e) => e.timestamp === upcoming.timestamp);
+    const prefix = isTomorrow ? "내일 " : "";
+    currentFlow =
+      upcoming.type === "만조"
+        ? `🔼 밀물 진행 중 (${prefix}${upcoming.time} 만조)`
+        : `🔽 썰물 진행 중 (${prefix}${upcoming.time} 간조 · 갯벌 열림)`;
+  }
+
+  const [today, tomorrow] = await Promise.all([
+    fetchSingleKhoaDay(khoaKey, todayCalc),
+    fetchSingleKhoaDay(khoaKey, tomorrowCalc)
+  ]);
+
+  // 클라이언트로 보낼 때 불필요한 내부 rawEvents 제거
+  const cleanDay = ({ rawEvents, ...rest }) => rest;
+
+  return {
+    station: khoaKey ? "영종도·인천(국립해양조사원)" : "영종도(인천항 기준)",
+    currentFlow,
+    days: [cleanDay(today), cleanDay(tomorrow)]
+  };
+};
+
+// 🌤️ 날씨 & 환율 & 2일치 물때 통합 API
 const getWeatherText = (code) => {
   if (code === 0) return "☀️ 맑음";
   if (code <= 3) return "⛅ 구름조금";
@@ -249,7 +361,7 @@ const fetchLocalWeather = async () => {
     const res = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&current=temperature_2m,weather_code`,
       {
-        headers: { "User-Agent": "MyDashboardApp/2.1" },
+        headers: { "User-Agent": "MyDashboardApp/2.3" },
         signal: AbortSignal.timeout(4000)
       }
     );
@@ -266,7 +378,7 @@ const fetchLocalWeather = async () => {
     const res = await fetch(
       `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LOCATION.lat}&lon=${LOCATION.lon}`,
       {
-        headers: { "User-Agent": "MyDashboardApp/2.1 (github.com/kimeric0707-png)" },
+        headers: { "User-Agent": "MyDashboardApp/2.3 (github.com/kimeric0707-png)" },
         signal: AbortSignal.timeout(5000)
       }
     );
@@ -289,12 +401,17 @@ const fetchLocalWeather = async () => {
 };
 
 app.get("/api/info", async (req, res) => {
-  const [usdToKrw, weatherInfo] = await Promise.all([fetchUsdRate(), fetchLocalWeather()]);
+  const [usdToKrw, weatherInfo, tide] = await Promise.all([
+    fetchUsdRate(),
+    fetchLocalWeather(),
+    fetchYeongjongTide()
+  ]);
   res.json({
     location: LOCATION.name,
     usdToKrw,
     temp: weatherInfo.temp,
-    weather: weatherInfo.weather
+    weather: weatherInfo.weather,
+    tide
   });
 });
 
@@ -380,9 +497,22 @@ const callGemini = async (contents, systemText = "") => {
   throw new Error(lastError);
 };
 
+const formatTideDaysForPrompt = (tide) => {
+  return (tide.days || [])
+    .map(
+      (d) =>
+        `[${d.dayLabel} ${d.displayDate} · ${d.mul}] ` +
+        d.events.map((e) => `${e.type} ${e.time}(${e.level}cm)`).join(", ")
+    )
+    .join(" / ");
+};
+
 app.post("/api/ai-briefing", requireAuth, async (req, res) => {
   try {
-    const todos = await db.getTodosByUser(req.user.userId);
+    const [todos, tide] = await Promise.all([
+      db.getTodosByUser(req.user.userId),
+      fetchYeongjongTide()
+    ]);
     const weather = req.body?.weather || "맑음";
     const temp = req.body?.temp ?? "-";
 
@@ -397,9 +527,10 @@ app.post("/api/ai-briefing", requireAuth, async (req, res) => {
 
     const prompt = `사용자 이름: ${req.user.username}
 현재 인천 ${LOCATION.name} 날씨: ${weather} (${temp}°C)
+${LOCATION.name} 오늘·내일 물때표: ${formatTideDaysForPrompt(tide)}
 남은 할 일 목록: ${todoListText}
 
-사용자 이름을 다정하게 부르며 ${LOCATION.name} 날씨를 가볍게 언급하고, 마감일(D-Day)이 임박한 일정을 고려해 어떤 순서로 처리하면 좋을지 3~4문장으로 짧고 기분 좋게 브리핑해 주세요.`;
+사용자 이름을 다정하게 부르며 ${LOCATION.name} 날씨와 오늘·내일 물때(갯벌/바다 산책 참고용 한마디)를 가볍게 언급하고, 남은 할 일 중 무엇부터 어떤 순서로 하면 좋을지 3~4문장으로 기분 좋게 브리핑해 주세요.`;
 
     const briefing = await callGemini([{ role: "user", parts: [{ text: prompt }] }]);
     res.json({ briefing });
@@ -418,10 +549,12 @@ app.post("/api/ai-chat", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "메시지를 입력해 주세요." });
     }
 
-    // 한국 표준시(KST) 기준 오늘 날짜 계산 ("내일", "모레" D-Day 자동 계산용)
     const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const [todos, tide] = await Promise.all([
+      db.getTodosByUser(req.user.userId),
+      fetchYeongjongTide()
+    ]);
 
-    const todos = await db.getTodosByUser(req.user.userId);
     const todoSummary =
       todos
         .map(
@@ -434,28 +567,22 @@ app.post("/api/ai-chat", requireAuth, async (req, res) => {
 
     const systemPrompt = `당신은 '${req.user.username}'님의 다정하고 유능한 개인 AI 비서(에이전트)입니다.
 현재 인천 ${LOCATION.name} 날씨: ${weather} (${temp}°C)
+현재 조석 흐름: ${tide.currentFlow}
+영종도 오늘·내일 물때표: ${formatTideDaysForPrompt(tide)}
 오늘 날짜(한국 기준): ${kstToday}
 
 [현재 사용자의 할 일 목록]
 ${todoSummary}
 
 [역할 및 명령 실행 규칙]
-1. 일상 대화나 질문에는 친근하고 간결하게(2~4문장) 한국어로 답변하세요.
-2. 사용자가 할 일 **추가 / 완료(또는 취소) / 삭제**를 요청하면, 친절한 안내 답변을 작성한 뒤 **반드시 응답 맨 마지막 줄에** 아래 형식의 <ACTION_JSON> 태그를 정확히 붙여 출력하세요. (여러 개 동시 요청도 배열에 담아 한 번에 처리 가능)
-   - 허용 카테고리: "📌 일반", "🍲 맛집", "💻 공부", "🏃 운동" 중 문맥에 가장 잘 맞는 것 자동 선택
-   - 날짜 언급("내일", "다음 주 금요일", "12월 25일" 등)이 있으면 오늘(${kstToday}) 기준으로 계산해 "YYYY-MM-DD" 형식으로 넣고, 언급이 없으면 ""(빈 문자열)로 넣으세요.
-   - 완료/삭제 요청 시 위 할 일 목록에서 제목이 일치하는 항목의 숫자 ID를 찾아 넣으세요.
-
-출력 예시 (할 일 추가 요청 시):
-네! 내일 일정에 운동으로 등록해 두었어요 💪
-<ACTION_JSON>[{"type":"add","title":"헬스장 가기","category":"🏃 운동","dueDate":"2026-12-12"}]</ACTION_JSON>
-
-출력 예시 (완료 또는 삭제 요청 시):
-스시 먹기 일정을 완료 처리했습니다! 🍣
-<ACTION_JSON>[{"type":"toggle","id":3}]</ACTION_JSON>
-(삭제일 경우: {"type":"delete","id":3})
-
-주의: 할 일 변경 요청이 없는 일반 대화일 때는 <ACTION_JSON> 태그를 절대 출력하지 마세요.`;
+1. 일상 대화, 영종도 오늘·내일 물때(갯벌/해루질/만조/간조) 질문, 일정 상담에는 친근하고 간결하게(2~4문장) 한국어로 답변하세요.
+2. 사용자가 할 일 **추가 / 완료(또는 취소) / 삭제**를 요청하면, 친절한 답변 뒤 **반드시 응답 맨 마지막 줄에** <ACTION_JSON> 태그를 붙여 출력하세요.
+   - 허용 카테고리: "📌 일반", "🍲 맛집", "💻 공부", "🏃 운동" 중 자동 선택
+   - 날짜 언급이 있으면 오늘(${kstToday}) 기준으로 계산해 "YYYY-MM-DD" 형식으로 넣고, 없으면 ""로 넣으세요.
+   - 추가 예시: <ACTION_JSON>[{"type":"add","title":"을왕리 갯벌 산책","category":"🏃 운동","dueDate":"${kstToday}"}]</ACTION_JSON>
+   - 완료 토글 예시: <ACTION_JSON>[{"type":"toggle","id":3}]</ACTION_JSON>
+   - 삭제 예시: <ACTION_JSON>[{"type":"delete","id":3}]</ACTION_JSON>
+3. 할 일 변경 요청이 없는 일반 대화일 때는 <ACTION_JSON> 태그를 절대 출력하지 마세요.`;
 
     const contents = history.slice(-10).map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
@@ -464,7 +591,6 @@ ${todoSummary}
 
     const rawReply = await callGemini(contents, systemPrompt);
 
-    // 🛠️ AI 응답에서 <ACTION_JSON> 명령표를 추출하여 실제 DB에 반영!
     let cleanReply = rawReply;
     let didMutate = false;
     const actionMatch = rawReply.match(/<ACTION_JSON>([\s\S]*?)<\/ACTION_JSON>/);
@@ -507,5 +633,5 @@ ${todoSummary}
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 계정 찾기 & 데이터 삭제 지원 서버 오픈! http://localhost:${PORT}`);
+  console.log(`🌊 영종도 2일치 물때표 + AI 에이전트 서버 오픈! http://localhost:${PORT}`);
 });

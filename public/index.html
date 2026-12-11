@@ -10,8 +10,142 @@
   <style>
     * { box-sizing: border-box; }
     body { background: #0f172a; color: #f8fafc; font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 30px 14px; }
-    .container { max-width: 650px; margin: 0 auto; background: #1e293b; padding: 26px; border-radius: 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
-    .info-banner { background: #334155; color: #38bdf8; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
+    .container { max-width: 700px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 20px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); }
+
+    /* 🌤️ 대형 상단 영종도 날씨 & 환율 히어로 배너 */
+    .info-banner {
+      background: linear-gradient(135deg, #1e3a5f, #334155);
+      border: 1px solid #38bdf8;
+      color: #f0f9ff;
+      padding: 20px 24px;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.2);
+    }
+    .weather-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .weather-loc { font-size: 18px; color: #7dd3fc; font-weight: bold; }
+    .weather-temp { font-size: 26px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
+    .usd-box {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid #475569;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #fde047;
+    }
+
+    /* 🌊 오늘 + 내일 2일치 영종도 물때표 대형 위젯 카드 */
+    .tide-card {
+      background: linear-gradient(135deg, #0c4a6e, #172554);
+      border: 1.5px solid #0ea5e9;
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 22px rgba(14, 165, 233, 0.18);
+    }
+    .tide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.25);
+    }
+    .tide-title { font-size: 20px; font-weight: 800; color: #f0f9ff; }
+    .tide-flow {
+      background: rgba(15, 23, 42, 0.65);
+      color: #7dd3fc;
+      font-weight: bold;
+      font-size: 14.5px;
+      padding: 7px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    /* 날짜별 섹션 (오늘 / 내일) */
+    .tide-day-block {
+      background: rgba(15, 23, 42, 0.4);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      border-radius: 14px;
+      padding: 15px 16px;
+    }
+    .tide-day-block + .tide-day-block {
+      margin-top: 14px;
+    }
+    .tide-day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tide-date-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .day-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .day-pill.today { background: #38bdf8; color: #0f172a; }
+    .day-pill.tomorrow { background: #6366f1; color: #ffffff; }
+
+    .tide-mul {
+      background: #0284c7;
+      color: #ffffff;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 13.5px;
+      border: 1px solid #7dd3fc;
+    }
+    .tide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      .tide-grid { grid-template-columns: 1fr; }
+    }
+    .tide-item {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 13px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tide-item.high { border-left: 4px solid #fb7185; }
+    .tide-item.low { border-left: 4px solid #22d3ee; }
+    .tide-type-label { font-size: 14.5px; font-weight: bold; display: block; margin-bottom: 3px; }
+    .tide-high { color: #fda4af; }
+    .tide-low { color: #67e8f9; }
+    .tide-time { font-size: 21px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; }
+    .tide-level {
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 13.5px;
+      font-weight: bold;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
     h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
     .react-tag { background: #0891b2; color: #e0f2fe; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
@@ -19,7 +153,7 @@
     .small-btn { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
     .subtitle { color: #94a3b8; margin-bottom: 16px; font-size: 13px; }
 
-    /* 🔐 로그인 / 회원가입 / 찾기·삭제 카드 */
+    /* 🔐 인증 카드 */
     .auth-card { background: #0f172a; border: 1px solid #334155; padding: 22px; border-radius: 14px; margin-top: 14px; }
     .auth-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
     .auth-tab { flex: 1; padding: 10px 6px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 13px; }
@@ -35,7 +169,7 @@
     .auth-error { color: #fca5a5; font-size: 13px; margin-bottom: 10px; background: rgba(127,29,29,0.35); padding: 9px 12px; border-radius: 8px; }
     .auth-success { color: #86efac; font-size: 13px; margin-bottom: 10px; background: rgba(20,83,45,0.4); padding: 10px 12px; border-radius: 8px; line-height: 1.5; }
 
-    /* ⚙️ 로그인 후 내 계정 & 데이터 관리 패널 */
+    /* ⚙️ 계정 관리 */
     .account-panel { background: #0f172a; border: 1px solid #475569; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
     .account-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
     .account-row input { flex: 1; min-width: 170px; padding: 9px 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 13px; }
@@ -43,7 +177,7 @@
     .btn-warn { background: #b45309; color: #fef3c7; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
     .btn-danger-solid { background: #dc2626; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: bold; }
 
-    /* 🤖 AI 브리핑 & 미니 채팅창 */
+    /* 🤖 AI 브리핑 & 채팅 */
     .ai-box { background: linear-gradient(135deg, #1e1b4b, #312e81); border: 1px solid #6366f1; padding: 15px; border-radius: 12px; margin-bottom: 18px; }
     .ai-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .ai-btn-group { display: flex; gap: 6px; }
@@ -109,13 +243,17 @@
     }
 
     function App() {
-      const [info, setInfo] = useState({ location: "영종도", weather: "⏳ 날씨 확인중", temp: "-", usdToKrw: "-" });
+      const [info, setInfo] = useState({
+        location: "영종도",
+        weather: "⏳ 날씨 확인중",
+        temp: "-",
+        usdToKrw: "-",
+        tide: null
+      });
       const [token, setToken] = useState(() => localStorage.getItem("authToken") || "");
       const [username, setUsername] = useState(() => localStorage.getItem("authUser") || "");
 
-      // 인증 화면 탭: 'login' | 'register' | 'help'
       const [authMode, setAuthMode] = useState("login");
-      // 찾기/삭제 세부 탭: 'findId' | 'resetPw' | 'deleteAcc'
       const [helpMode, setHelpMode] = useState("findId");
       const [idInput, setIdInput] = useState("");
       const [pwInput, setPwInput] = useState("");
@@ -124,25 +262,25 @@
       const [authError, setAuthError] = useState("");
       const [authSuccess, setAuthSuccess] = useState("");
 
-      // 로그인 후 계정 설정 패널 상태
       const [accountOpen, setAccountOpen] = useState(false);
       const [newRecoveryCode, setNewRecoveryCode] = useState("");
 
-      // 할 일 & D-Day 상태
       const [todos, setTodos] = useState([]);
       const [category, setCategory] = useState("📌 일반");
       const [filter, setFilter] = useState("전체");
       const [title, setTitle] = useState("");
       const [dueDate, setDueDate] = useState("");
 
-      // AI 브리핑 & 미니 채팅 상태
       const [aiText, setAiText] = useState("");
       const [aiLoading, setAiLoading] = useState(false);
       const [chatOpen, setChatOpen] = useState(false);
       const [chatInput, setChatInput] = useState("");
       const [chatLoading, setChatLoading] = useState(false);
       const [messages, setMessages] = useState([
-        { role: "assistant", text: "안녕하세요! '내일 영어 공부 추가해줘', '스시 먹기 완료해줘'처럼 말씀하시면 제가 직접 일정도 등록·관리해 드려요 😊" }
+        {
+          role: "assistant",
+          text: "안녕하세요! '내일 간조 시간 언제야?'처럼 오늘·내일 물때를 물어보시거나, '내일 영어 공부 추가해줘'라고 말씀하시면 일정도 직접 등록해 드려요 🌊😊"
+        }
       ]);
       const chatEndRef = useRef(null);
 
@@ -185,7 +323,6 @@
         if (chatEndRef.current) chatEndRef.current.scrollIntoView({ behavior: "smooth" });
       }, [messages, chatOpen]);
 
-      // 🔑 로그인 & 회원가입 제출
       const handleAuthSubmit = async (e) => {
         e.preventDefault();
         clearAuthMessages();
@@ -201,10 +338,8 @@
             body: JSON.stringify(payload)
           });
           const data = await res.json();
-          if (!res.ok) {
-            setAuthError(data.error || "요청에 실패했습니다.");
-            return;
-          }
+          if (!res.ok) return setAuthError(data.error || "요청에 실패했습니다.");
+
           localStorage.setItem("authToken", data.token);
           localStorage.setItem("authUser", data.username);
           setToken(data.token);
@@ -217,7 +352,6 @@
         }
       };
 
-      // 🔍 아이디 찾기 / 비밀번호 재설정 / 로그인 전 계정 영구 삭제
       const handleHelpSubmit = async (e) => {
         e.preventDefault();
         clearAuthMessages();
@@ -247,8 +381,7 @@
             setAuthSuccess("✅ " + data.message);
             setNewPwInput("");
           } else if (helpMode === "deleteAcc") {
-            const ok = confirm(`⚠️ 정말 '${idInput}' 계정과 저장된 모든 할 일 데이터를 영구 삭제할까요? (복구 불가)`);
-            if (!ok) return;
+            if (!confirm(`⚠️ 정말 '${idInput}' 계정과 모든 할 일 데이터를 영구 삭제할까요?`)) return;
             const res = await fetch("/api/auth/delete-account-public", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -275,7 +408,6 @@
         setAccountOpen(false);
       };
 
-      // ⚙️ 로그인 후: 복구 코드 변경 / 할 일 전체 삭제 / 회원탈퇴
       const handleSaveRecoveryCode = async (e) => {
         e.preventDefault();
         const res = await authFetch("/api/account/recovery-code", {
@@ -290,16 +422,16 @@
       };
 
       const handleClearMyTodos = async () => {
-        if (!confirm("⚠️ 내 계정의 모든 할 일 목록을 한 번에 삭제(초기화)할까요?")) return;
+        if (!confirm("⚠️ 내 계정의 모든 할 일 목록을 초기화할까요?")) return;
         const res = await authFetch("/api/account/todos", { method: "DELETE" });
         if (res) {
           loadTodos();
-          alert("🧹 모든 할 일 데이터가 깨끗하게 삭제되었습니다.");
+          alert("🧹 모든 할 일 데이터가 삭제되었습니다.");
         }
       };
 
       const handleDeleteMyAccount = async () => {
-        if (!confirm(`🚨 정말 '${username}' 계정을 탈퇴하고 모든 데이터를 영구 삭제할까요?\n삭제 후에는 복구할 수 없습니다.`)) return;
+        if (!confirm(`🚨 정말 '${username}' 계정을 탈퇴하고 모든 데이터를 영구 삭제할까요?`)) return;
         const res = await authFetch("/api/account", { method: "DELETE" });
         if (res) {
           alert("🗑️ 계정과 모든 데이터가 영구 삭제되었습니다.");
@@ -307,7 +439,6 @@
         }
       };
 
-      // 📝 할 일 CRUD
       const handleAdd = async (e) => {
         e.preventDefault();
         if (!title.trim()) return;
@@ -343,10 +474,9 @@
         if (await authFetch(`/api/todos/${id}`, { method: "DELETE" })) loadTodos();
       };
 
-      // 🤖 AI 브리핑 & 채팅
       const handleAiBriefing = async () => {
         setAiLoading(true);
-        setAiText("⏳ 날씨와 D-Day 일정을 분석하고 있습니다...");
+        setAiText("⏳ 영종도 날씨·물때와 D-Day 일정을 분석하고 있습니다...");
         try {
           const res = await authFetch("/api/ai-briefing", {
             method: "POST",
@@ -387,8 +517,6 @@
             ...nextMessages,
             { role: "assistant", text: data.error ? "⚠️ " + data.error : data.reply }
           ]);
-
-          // ⚡ AI가 DB에 할 일을 추가/완료/삭제했다면 즉시 화면 목록 새로고침!
           if (data.didMutate) {
             loadTodos();
           }
@@ -404,13 +532,59 @@
         : todos.filter((t) => (t.category || "📌 일반") === filter);
 
       const remainingCount = todos.filter((t) => !t.done).length;
+      const tideDays = info.tide?.days || [];
 
       return (
         <div className="container">
+          {/* 🌤️ 대형 날씨 & 환율 히어로 카드 */}
           <div className="info-banner">
-            <span>{info.weather} {info.location || "영종도"} {info.temp}°C</span>
-            <span>💵 1달러: {info.usdToKrw}원</span>
+            <div className="weather-main">
+              <span className="weather-loc">📍 {info.location || "영종도"}</span>
+              <span className="weather-temp">{info.weather} {info.temp}°C</span>
+            </div>
+            <div className="usd-box">💵 1달러 {info.usdToKrw}원</div>
           </div>
+
+          {/* 🌊 오늘 + 내일 날짜·요일 포함 영종도 물때표 대형 위젯 */}
+          {tideDays.length > 0 && (
+            <div className="tide-card">
+              <div className="tide-top">
+                <span className="tide-title">🌊 영종도 물때표 (오늘 · 내일)</span>
+                <span className="tide-flow">{info.tide.currentFlow}</span>
+              </div>
+
+              {tideDays.map((day, dIdx) => (
+                <div key={day.date} className="tide-day-block">
+                  <div className="tide-day-header">
+                    <div className="tide-date-title">
+                      <span className={`day-pill ${dIdx === 0 ? "today" : "tomorrow"}`}>
+                        {day.dayLabel}
+                      </span>
+                      <span>📅 {day.displayDate}</span>
+                    </div>
+                    <span className="tide-mul">{day.mul}</span>
+                  </div>
+
+                  <div className="tide-grid">
+                    {day.events.map((ev, idx) => {
+                      const isHigh = ev.type === "만조";
+                      return (
+                        <div key={idx} className={`tide-item ${isHigh ? "high" : "low"}`}>
+                          <div>
+                            <span className={`tide-type-label ${isHigh ? "tide-high" : "tide-low"}`}>
+                              {isHigh ? "🔴 만조 (물이 꽉 참)" : "🔵 간조 (갯벌 열림)"}
+                            </span>
+                            <span className="tide-time">{ev.time}</span>
+                          </div>
+                          <span className="tide-level">수위 {ev.level}cm</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="top-row">
             <h1>
@@ -427,7 +601,6 @@
             )}
           </div>
 
-          {/* 🔐 로그인 전 화면 */}
           {!token ? (
             <div className="auth-card">
               <div className="auth-tabs">
@@ -480,7 +653,7 @@
                       <input
                         type="text"
                         className="auth-input"
-                        placeholder="🔐 본인확인 복구 코드 (예: 내 보물 1호 단어 또는 숫자)"
+                        placeholder="🔐 본인확인 복구 코드 (예: 나만의 비밀 단어/숫자)"
                         value={recoveryInput}
                         onChange={(e) => setRecoveryInput(e.target.value)}
                         required
@@ -495,7 +668,6 @@
                   </button>
                 </form>
               ) : (
-                /* 🔍 아이디 찾기 / 비밀번호 재설정 / 계정 및 데이터 영구 삭제 */
                 <div>
                   <div className="sub-tabs">
                     <button
@@ -532,9 +704,6 @@
                           onChange={(e) => setRecoveryInput(e.target.value)}
                           required
                         />
-                        <div className="auth-hint">
-                          💡 복구 코드(또는 서버 관리자 PIN)를 입력하면 가입된 아이디를 찾아드립니다.
-                        </div>
                         <button type="submit" className="auth-submit">내 아이디 찾기</button>
                       </>
                     )}
@@ -552,7 +721,7 @@
                         <input
                           type="text"
                           className="auth-input"
-                          placeholder="가입 시 설정한 복구 코드 입력"
+                          placeholder="복구 코드 입력"
                           value={recoveryInput}
                           onChange={(e) => setRecoveryInput(e.target.value)}
                           required
@@ -560,7 +729,7 @@
                         <input
                           type="password"
                           className="auth-input"
-                          placeholder="새로 사용할 비밀번호 (4자 이상)"
+                          placeholder="새 비밀번호 (4자 이상)"
                           value={newPwInput}
                           onChange={(e) => setNewPwInput(e.target.value)}
                           required
@@ -587,9 +756,6 @@
                           onChange={(e) => setRecoveryInput(e.target.value)}
                           required
                         />
-                        <div className="auth-hint">
-                          ⚠️ 삭제 시 해당 계정의 아이디 정보와 저장된 모든 할 일 목록이 DB에서 영구 삭제됩니다.
-                        </div>
                         <button type="submit" className="auth-submit danger">
                           🗑️ 계정 및 모든 데이터 영구 삭제
                         </button>
@@ -600,13 +766,11 @@
               )}
             </div>
           ) : (
-            /* 🎉 로그인 후 개인 대시보드 화면 */
             <>
               <p className="subtitle">
                 남은 할 일: <strong>{remainingCount}개</strong> / 전체 {todos.length}개 (D-Day 임박순 자동 정렬)
               </p>
 
-              {/* ⚙️ 내 계정 & 데이터 삭제 관리 패널 */}
               {accountOpen && (
                 <div className="account-panel">
                   <strong>⚙️ 내 계정 및 데이터 관리</strong>
@@ -637,7 +801,7 @@
                   <span>🤖 <strong>Gemini AI 비서</strong></span>
                   <div className="ai-btn-group">
                     <button className="ai-btn" onClick={handleAiBriefing} disabled={aiLoading}>
-                      {aiLoading ? "⏳ 분석 중..." : "✨ 일정 브리핑"}
+                      {aiLoading ? "⏳ 분석 중..." : "✨ 일정·물때 브리핑"}
                     </button>
                     <button
                       className="ai-btn chat-toggle"
@@ -664,7 +828,7 @@
                     <form className="chat-form" onSubmit={handleSendChat}>
                       <input
                         type="text"
-                        placeholder="AI에게 무엇이든 물어보세요 (예: 오늘 일정 중에 뭐부터 할까?)"
+                        placeholder="예: 내일 간조 시간에 마시안 해변 산책 추가해줘!"
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
                       />
